@@ -458,7 +458,22 @@ mesa_setup()
 MESA_BUILD="$BUILDS/Mesa"
 MESA_PKG_CONFIG="$BUILDS/empty-mesa-pkgconfig"
 mkdir -p -- "$MESA_PKG_CONFIG"
-MESA_TOOL_PATH="$(dirname -- "$PYTHON"):$(dirname -- "$MESON"):$(dirname -- "$NINJA"):$APPLE_GPU_TOOL_PATH"
+# Meson runs with a deliberately minimal PATH. Include the exact parser
+# generators selected above; otherwise it silently falls back to Apple's
+# /usr/bin/bison (2.3), even when Homebrew Bison 3.x is installed.
+BISON_BIN_DIR=$(dirname -- "$BISON")
+FLEX_BIN_DIR=$(dirname -- "$FLEX")
+MESA_TOOL_PATH="$BISON_BIN_DIR:$FLEX_BIN_DIR:$(dirname -- "$PYTHON"):$(dirname -- "$MESON"):$(dirname -- "$NINJA"):$APPLE_GPU_TOOL_PATH"
+
+# Fail early if the isolated build PATH does not resolve the intended Bison.
+MESA_BISON=$(env PATH="$MESA_TOOL_PATH" /bin/sh -c 'command -v bison')
+[ "$MESA_BISON" = "$BISON" ] ||
+	fail "Mesa PATH resolves bison to $MESA_BISON instead of $BISON"
+MESA_BISON_VERSION=$("$MESA_BISON" --version 2>/dev/null | sed -n '1s/.*) //p')
+case $MESA_BISON_VERSION in
+[3-9].*|[1-9][0-9].*) ;;
+*) fail "Mesa requires Bison 3.x or newer; found $MESA_BISON_VERSION at $MESA_BISON" ;;
+esac
 VENUS_PROTOCOL_GENERATED_SHA256=
 if [ "$SOFTWARE" -eq 0 ]; then
 	# The protocol producer runs out of tree against authenticated source, so
