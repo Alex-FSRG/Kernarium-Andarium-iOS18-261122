@@ -145,30 +145,63 @@ jobs:
           restore-keys: |
             macos-26-arm64-build-cache-
 
-      - name: Fetch prebuilt release assets if available
+      - name: Fetch prebuilt release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "Attempting to download prebuilt artifacts from existing GitHub Releases..."
-          mkdir -p .build/downloads .build/kernel/artifacts .build/android/releases
-          gh release download --repo "${{ github.repository }}" \
-            --pattern "*kernel*" \
-            --pattern "*artifact*" \
-            --pattern "*lineage24*" \
-            --pattern "*mainline-6.18*" \
-            --dir ".build/downloads" 2>/dev/null || true
+          set -euo pipefail
 
-          for f in .build/downloads/*.tar.gz .build/downloads/*.tgz; do
+          UPSTREAM_REPO="imxieyi/Kernarium"
+          UPSTREAM_RELEASE="andarium-1.1"
+          DOWNLOAD_DIR=".build/downloads"
+          KERNEL_ARTIFACTS_DIR=".build/kernel/artifacts"
+
+          echo "Downloading accepted prebuilts from ${UPSTREAM_REPO}@${UPSTREAM_RELEASE}..."
+          mkdir -p "$DOWNLOAD_DIR" "$KERNEL_ARTIFACTS_DIR" .build/android/releases
+
+          # The Android kernel bundle must be extracted directly into
+          # .build/kernel/artifacts, as required by the kernel artifact verifier.
+          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \\
+            --pattern "android-6.18-*.tar.gz" \\
+            --dir "$DOWNLOAD_DIR"
+
+          KERNEL_ARCHIVE="$(find "$DOWNLOAD_DIR" -maxdepth 1 -type f -name 'android-6.18-*.tar.gz' -print -quit)"
+          if [ -z "$KERNEL_ARCHIVE" ]; then
+            echo "::error title=Missing Android kernel bundle::No android-6.18 kernel archive was downloaded."
+            exit 1
+          fi
+
+          echo "Extracting kernel bundle: $KERNEL_ARCHIVE"
+          tar -tzf "$KERNEL_ARCHIVE" >/dev/null
+          tar -xzf "$KERNEL_ARCHIVE" -C "$KERNEL_ARTIFACTS_DIR"
+
+          EXPECTED_KERNEL_DIR="$KERNEL_ARTIFACTS_DIR/android-6.18-arm64-4k-20261119-6.18.60-ca1"
+          if [ ! -d "$EXPECTED_KERNEL_DIR" ]; then
+            echo "::error title=Invalid Android kernel bundle::Expected directory not found: $EXPECTED_KERNEL_DIR"
+            echo "Extracted entries:"
+            find "$KERNEL_ARTIFACTS_DIR" -maxdepth 3 -print | head -80
+            exit 1
+          fi
+          echo "Verified kernel artifact directory: $EXPECTED_KERNEL_DIR"
+
+          # Keep the accepted Android system and AOT prebuilts available for
+          # Andarium's optional system-image staging step.
+          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \\
+            --pattern "lineage24-*.tar.gz" \\
+            --dir "$DOWNLOAD_DIR"
+
+          for f in "$DOWNLOAD_DIR"/lineage24-*.tar.gz; do
             if [ -f "$f" ]; then
-              echo "Extracting tarball: $f"
-              tar -xzf "$f" -C .build/ 2>/dev/null || true
+              echo "Extracting Android system prebuilt: $f"
+              tar -tzf "$f" >/dev/null
+              tar -xzf "$f" -C .build/
             fi
           done
 
-          for f in .build/downloads/*.zip; do
+          for f in "$DOWNLOAD_DIR"/*.zip; do
             if [ -f "$f" ]; then
-              echo "Extracting zip: $f"
-              unzip -q -o "$f" -d .build/ 2>/dev/null || true
+              echo "Extracting ZIP prebuilt: $f"
+              unzip -q -o "$f" -d .build/
             fi
           done
 
