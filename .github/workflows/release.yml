@@ -161,8 +161,8 @@ jobs:
 
           # The Android kernel bundle must be extracted directly into
           # .build/kernel/artifacts, as required by the kernel artifact verifier.
-          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \\
-            --pattern "android-6.18-*.tar.gz" \\
+          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \
+            --pattern "android-6.18-*.tar.gz" \
             --dir "$DOWNLOAD_DIR"
 
           KERNEL_ARCHIVE="$(find "$DOWNLOAD_DIR" -maxdepth 1 -type f -name 'android-6.18-*.tar.gz' -print -quit)"
@@ -186,8 +186,8 @@ jobs:
 
           # Keep the accepted Android system and AOT prebuilts available for
           # Andarium's optional system-image staging step.
-          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \\
-            --pattern "lineage24-*.tar.gz" \\
+          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \
+            --pattern "lineage24-*.tar.gz" \
             --dir "$DOWNLOAD_DIR"
 
           for f in "$DOWNLOAD_DIR"/lineage24-*.tar.gz; do
