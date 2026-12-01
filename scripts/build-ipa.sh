@@ -148,16 +148,16 @@ if [ ! -d "$DEVICE_GPU_PREFIX/Frameworks/KosmicKrisp.framework" ]; then
 	"$ROOT_DIR/dependencies/build-apple-gpu.sh" --platform ios --prefix "$DEVICE_GPU_PREFIX"
 fi
 
-# Ensure iOS Network prefix exists if Kernarium is being built
-if [ "$APP" = "both" ] || [ "$APP" = "Kernarium" ]; then
-	DEVICE_NETWORK_PREFIX="$ROOT_DIR/.build/dependencies/ios-device-arm64/network"
-	if [ ! -d "$DEVICE_NETWORK_PREFIX/lib" ]; then
-		if [ ! -f "$ROOT_DIR/external/sources/glib-ios/meson.build" ]; then
-			"$ROOT_DIR/dependencies/prepare.sh" --product ios-network
-		fi
-		"$ROOT_DIR/dependencies/build-ios-network.sh" --platform ios --prefix "$DEVICE_NETWORK_PREFIX"
-	fi
+# Ensure iOS Network dependencies exist before configuring either runtime.
+# Andarium also builds the Kernarium Android runtime, whose CMake preset enables
+# UML_BUILD_NETWORK_PROVIDER and requires the complete verified network prefix.
+DEVICE_NETWORK_PREFIX="$ROOT_DIR/.build/dependencies/ios-device-arm64/network"
+if [ ! -d "$DEVICE_NETWORK_PREFIX" ] && [ ! -f "$ROOT_DIR/external/sources/glib-ios/meson.build" ]; then
+	"$ROOT_DIR/dependencies/prepare.sh" --product ios-network
 fi
+# The builder is intentionally safe to call when the prefix already exists:
+# it verifies and reuses a valid prefix, and refuses to overwrite an invalid one.
+"$ROOT_DIR/dependencies/build-ios-network.sh" --platform ios --prefix "$DEVICE_NETWORK_PREFIX"
 
 # Helper function to archive and package IPA
 package_ipa()
