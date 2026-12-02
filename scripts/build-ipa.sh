@@ -105,6 +105,13 @@ command -v zip >/dev/null 2>&1 || fail "zip is required"
 command -v rsync >/dev/null 2>&1 || fail "rsync is required"
 command -v pkg-config >/dev/null 2>&1 || fail "pkg-config is required (install with 'brew install pkg-config')"
 
+# Resolve output directory before packaging changes the working directory.
+# A relative --output-dir is interpreted relative to the repository root.
+case "$OUTPUT_DIR" in
+	/*) ;;
+	*) OUTPUT_DIR="$ROOT_DIR/$OUTPUT_DIR" ;;
+esac
+
 BUILD_DIR="$ROOT_DIR/.build/ipa-build"
 mkdir -p "$BUILD_DIR" "$OUTPUT_DIR"
 
@@ -148,16 +155,16 @@ if [ ! -d "$DEVICE_GPU_PREFIX/Frameworks/KosmicKrisp.framework" ]; then
 	"$ROOT_DIR/dependencies/build-apple-gpu.sh" --platform ios --prefix "$DEVICE_GPU_PREFIX"
 fi
 
-# Ensure iOS Network dependencies exist before configuring either runtime.
-# Andarium also builds the Kernarium Android runtime, whose CMake preset enables
-# UML_BUILD_NETWORK_PROVIDER and requires the complete verified network prefix.
-DEVICE_NETWORK_PREFIX="$ROOT_DIR/.build/dependencies/ios-device-arm64/network"
-if [ ! -d "$DEVICE_NETWORK_PREFIX" ] && [ ! -f "$ROOT_DIR/external/sources/glib-ios/meson.build" ]; then
-	"$ROOT_DIR/dependencies/prepare.sh" --product ios-network
+# Ensure iOS Network prefix exists if Kernarium is being built
+if [ "$APP" = "both" ] || [ "$APP" = "Kernarium" ]; then
+	DEVICE_NETWORK_PREFIX="$ROOT_DIR/.build/dependencies/ios-device-arm64/network"
+	if [ ! -d "$DEVICE_NETWORK_PREFIX/lib" ]; then
+		if [ ! -f "$ROOT_DIR/external/sources/glib-ios/meson.build" ]; then
+			"$ROOT_DIR/dependencies/prepare.sh" --product ios-network
+		fi
+		"$ROOT_DIR/dependencies/build-ios-network.sh" --platform ios --prefix "$DEVICE_NETWORK_PREFIX"
+	fi
 fi
-# The builder is intentionally safe to call when the prefix already exists:
-# it verifies and reuses a valid prefix, and refuses to overwrite an invalid one.
-"$ROOT_DIR/dependencies/build-ios-network.sh" --platform ios --prefix "$DEVICE_NETWORK_PREFIX"
 
 # Helper function to archive and package IPA
 package_ipa()
@@ -191,14 +198,14 @@ package_ipa()
 
 	ipa_file="$OUTPUT_DIR/$target_name.ipa"
 	rm -f "$ipa_file"
-	(CDPATH= cd -- "$payload_dir" && zip -r -y -q "$ipa_file" Payload)
+	(cd "$payload_dir" && zip -r -y -q "$ipa_file" Payload)
 	rm -rf "$payload_dir"
 	printf '%s\n' "Created $ipa_file"
 
 	if [ -d "$archive_path/dSYMs" ] && [ "$(ls -A "$archive_path/dSYMs")" ]; then
 		dsym_zip="$OUTPUT_DIR/$target_name.dSYM.zip"
 		rm -f "$dsym_zip"
-		(CDPATH= cd -- "$archive_path" && zip -r -y -q "$dsym_zip" dSYMs)
+		(cd "$archive_path" && zip -r -y -q "$dsym_zip" dSYMs)
 		printf '%s\n' "Created $dsym_zip"
 	fi
 }
@@ -237,7 +244,7 @@ fi
 # Generate SHA256SUMS.txt
 if ls "$OUTPUT_DIR"/*.ipa >/dev/null 2>&1; then
 	printf '%s\n' "=== Generating SHA256SUMS.txt ==="
-	(CDPATH= cd -- "$OUTPUT_DIR" && shasum -a 256 *.ipa > SHA256SUMS.txt)
+	(cd "$OUTPUT_DIR" && shasum -a 256 *.ipa > SHA256SUMS.txt)
 	cat "$OUTPUT_DIR/SHA256SUMS.txt"
 fi
 
