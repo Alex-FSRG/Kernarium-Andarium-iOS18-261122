@@ -220,11 +220,12 @@ CameraDeviceType deviceTypeOf(AVCaptureDeviceType type)
 // The capture connection's mode for a stabilization choice (video_stabilization.hpp).
 AVCaptureVideoStabilizationMode stabilizationModeOf(VideoStabilization choice)
 {
-    switch (choice) {
-    case VideoStabilization::lowLatency: return AVCaptureVideoStabilizationModeLowLatency;
-    case VideoStabilization::standard: return AVCaptureVideoStabilizationModeStandard;
-    case VideoStabilization::off: break;
+    if (choice == VideoStabilization::lowLatency) {
+        if (@available(iOS 26.0, *)) return AVCaptureVideoStabilizationModeLowLatency;
+        // Low-latency stabilization is not exposed before iOS 26.
+        return AVCaptureVideoStabilizationModeStandard;
     }
+    if (choice == VideoStabilization::standard) return AVCaptureVideoStabilizationModeStandard;
     return AVCaptureVideoStabilizationModeOff;
 }
 #endif
@@ -532,8 +533,16 @@ std::vector<Entry> discover()
         // Vision Pro: it is unavailable there and raises), the camera keeps the mounting its sensor states, as a Mac's own
         // do.
         AVCaptureDeviceRotationCoordinator* rotation = [[AVCaptureDeviceRotationCoordinator alloc] initWithDevice:device previewLayer:nil];
-        if (const auto angles = apple::rotationAnglesOf(rotation, {AVCaptureVideoOrientationPortrait, AVCaptureVideoOrientationPortraitUpsideDown,
-                                                                     AVCaptureVideoOrientationLandscapeRight, AVCaptureVideoOrientationLandscapeLeft})) {
+        // The helper maps the four historical interface orientations to their rotation angles.
+        // AVFoundation deprecated this enum in iOS 17, but it remains available and is still
+        // required by this compatibility mapping on iOS 18.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        const auto angles = apple::rotationAnglesOf(
+            rotation, {AVCaptureVideoOrientationPortrait, AVCaptureVideoOrientationPortraitUpsideDown,
+                       AVCaptureVideoOrientationLandscapeRight, AVCaptureVideoOrientationLandscapeLeft});
+#pragma clang diagnostic pop
+        if (angles) {
             for (std::size_t index = 0; index < angles->size(); ++index) entry.discovered.coordinatorAngles[index] = angleNumber((*angles)[index]);
             entry.mounting = presentedMountingOf(info.position, (*angles)[0]);
             info.sensorOrientation = entry.mounting.stated;
@@ -1189,8 +1198,10 @@ public:
             : format_(format), connection_(connection) {}
         VideoStabilizationSupport support() override
         {
-            return {[format_ isVideoStabilizationModeSupported:AVCaptureVideoStabilizationModeStandard],
-                    [format_ isVideoStabilizationModeSupported:AVCaptureVideoStabilizationModeLowLatency]};
+            bool lowLatency = false;
+            if (@available(iOS 26.0, *))
+                lowLatency = [format_ isVideoStabilizationModeSupported:AVCaptureVideoStabilizationModeLowLatency];
+            return {[format_ isVideoStabilizationModeSupported:AVCaptureVideoStabilizationModeStandard], lowLatency};
         }
         void write(VideoStabilization mode) override { connection_.preferredVideoStabilizationMode = stabilizationModeOf(mode); }
 
