@@ -197,14 +197,14 @@ package_ipa()
 
 	ipa_file="$OUTPUT_DIR/$target_name.ipa"
 	rm -f "$ipa_file"
-	(cd "$payload_dir" && zip -r -y -q "$ipa_file" Payload)
+	(CDPATH= cd -- "$payload_dir" && zip -r -y -q "$ipa_file" Payload)
 	rm -rf "$payload_dir"
 	printf '%s\n' "Created $ipa_file"
 
 	if [ -d "$archive_path/dSYMs" ] && [ "$(ls -A "$archive_path/dSYMs")" ]; then
 		dsym_zip="$OUTPUT_DIR/$target_name.dSYM.zip"
 		rm -f "$dsym_zip"
-		(cd "$archive_path" && zip -r -y -q "$dsym_zip" dSYMs)
+		(CDPATH= cd -- "$archive_path" && zip -r -y -q "$dsym_zip" dSYMs)
 		printf '%s\n' "Created $dsym_zip"
 	fi
 }
@@ -243,7 +243,7 @@ fi
 # Generate SHA256SUMS.txt
 if ls "$OUTPUT_DIR"/*.ipa >/dev/null 2>&1; then
 	printf '%s\n' "=== Generating SHA256SUMS.txt ==="
-	(cd "$OUTPUT_DIR" && shasum -a 256 *.ipa > SHA256SUMS.txt)
+	(CDPATH= cd -- "$OUTPUT_DIR" && shasum -a 256 *.ipa > SHA256SUMS.txt)
 	cat "$OUTPUT_DIR/SHA256SUMS.txt"
 fi
 
