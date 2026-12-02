@@ -1050,7 +1050,6 @@ private:
               bool replaced = false;
               @try {
                   if (activateSession()) {
-                      NSError* error = nil;
                       // An engine made before the route went, or while it was
                       // away, is replaced by one made with the session taken.
                       const auto started = startEngine(output, format, stale,
