@@ -1139,7 +1139,7 @@ final class LiveRuntime: RuntimeDriver {
     /// is not in a scene, which leaves the mount as it is.
     private var interfaceMotionAxes: MotionSample.Axes? {
         guard let scene = view?.window?.windowScene else { return nil }
-        return switch scene.effectiveGeometry.interfaceOrientation {
+        return switch scene.interfaceOrientation {
         case .landscapeLeft: .landscapeLeft
         case .landscapeRight: .landscapeRight
         case .portraitUpsideDown: .portraitUpsideDown
