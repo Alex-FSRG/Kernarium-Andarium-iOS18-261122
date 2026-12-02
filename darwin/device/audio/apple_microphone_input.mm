@@ -158,20 +158,14 @@ private:
             const std::weak_ptr<Capture> weak = weak_from_this();
             const auto tap = std::make_shared<MicrophoneTap>(converter, converted, *ring, channels,
                                                              protocol::sampleRate);
-            NSError* tapError = nil;
-            const BOOL tapped = [input
+            [input
                 installTapOnBus:0
                      bufferSize:static_cast<AVAudioFrameCount>(
                                     inputFormat.sampleRate * tapSeconds)
                          format:inputFormat
-                          error:&tapError
                           block:^(AVAudioPCMBuffer* buffer, AVAudioTime* when) {
                               tap->receive(buffer, when);
                           }];
-            if (!tapped) {
-                closeSession();
-                return false;
-            }
             [created prepare];
             NSError* startError = nil;
             if (![created startAndReturnError:&startError]) {
@@ -237,65 +231,35 @@ public:
     {
 #if TARGET_OS_IPHONE
         const std::weak_ptr<Capture> weak = capture_;
-        /* On iOS 27+, observe the deactivation and resumption recommendation
-         * notifications. On older iOS releases, observe the interruption
-         * notification. */
-        if (@available(iOS 27.0, *)) {
-            deactivationObserver_ = [NSNotificationCenter.defaultCenter
-                addObserverForName:AVAudioSessionDidBecomeInactiveNotification
-                            object:[AVAudioSession sharedInstance]
-                             queue:nil
-                        usingBlock:^(NSNotification* notification) {
-                          const auto capture = weak.lock();
-                          if (!capture)
-                              return;
-                          const AVAudioSessionDeactivationContext* context =
-                              notification.userInfo
-                                  [AVAudioSessionDeactivationContextKey];
-                          if (context.interruptionContext != nil)
-                              capture->interrupt();
-                        }];
-            resumptionObserver_ = [NSNotificationCenter.defaultCenter
-                addObserverForName:AVAudioSessionResumptionRecommendationNotification
-                            object:[AVAudioSession sharedInstance]
-                             queue:nil
-                        usingBlock:^(NSNotification* notification) {
-                          const auto capture = weak.lock();
-                          if (!capture)
-                              return;
-                          const AVAudioSessionResumptionContext* context =
-                              notification.userInfo
-                                  [AVAudioSessionResumptionContextKey];
-                          capture->resume(context.recommendation ==
-                              AVAudioSessionResumptionRecommendationShouldResume);
-                        }];
-        } else {
+        /* Observe audio-session interruptions on supported iOS releases.
+         * The newer deactivation/resumption recommendation notifications are
+         * not declared by the SDK used for this build, so use the established
+         * interruption notification for the iOS 18 deployment target. */
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-            legacyInterruptionObserver_ = [NSNotificationCenter.defaultCenter
-                addObserverForName:AVAudioSessionInterruptionNotification
-                            object:[AVAudioSession sharedInstance]
-                             queue:nil
-                        usingBlock:^(NSNotification* notification) {
-                          const auto capture = weak.lock();
-                          if (!capture)
-                              return;
-                          const NSNumber* type = notification.userInfo
-                              [AVAudioSessionInterruptionTypeKey];
-                          if (type.unsignedIntegerValue ==
-                              AVAudioSessionInterruptionTypeBegan) {
-                              capture->interrupt();
-                          } else if (type.unsignedIntegerValue ==
-                                     AVAudioSessionInterruptionTypeEnded) {
-                              const NSNumber* options = notification.userInfo
-                                  [AVAudioSessionInterruptionOptionKey];
-                              const bool shouldResume = (options.unsignedIntegerValue &
-                                  AVAudioSessionInterruptionOptionShouldResume) != 0;
-                              capture->resume(shouldResume);
-                          }
-                        }];
+        legacyInterruptionObserver_ = [NSNotificationCenter.defaultCenter
+            addObserverForName:AVAudioSessionInterruptionNotification
+                        object:[AVAudioSession sharedInstance]
+                         queue:nil
+                    usingBlock:^(NSNotification* notification) {
+                      const auto capture = weak.lock();
+                      if (!capture)
+                          return;
+                      const NSNumber* type = notification.userInfo
+                          [AVAudioSessionInterruptionTypeKey];
+                      if (type.unsignedIntegerValue ==
+                          AVAudioSessionInterruptionTypeBegan) {
+                          capture->interrupt();
+                      } else if (type.unsignedIntegerValue ==
+                                 AVAudioSessionInterruptionTypeEnded) {
+                          const NSNumber* options = notification.userInfo
+                              [AVAudioSessionInterruptionOptionKey];
+                          const bool shouldResume = (options.unsignedIntegerValue &
+                              AVAudioSessionInterruptionOptionShouldResume) != 0;
+                          capture->resume(shouldResume);
+                      }
+                    }];
 #pragma clang diagnostic pop
-        }
 #endif
     }
 
