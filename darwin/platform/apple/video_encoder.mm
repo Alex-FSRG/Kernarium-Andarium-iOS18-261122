@@ -1268,8 +1268,14 @@ private:
             if (!apply(session, UML_KEY(AverageBitRate), @(s.bitrate), true)) return refuse("AverageBitRate");
             if (s.peakBitrate && !apply(session, UML_KEY(DataRateLimits), @[@(s.peakBitrate / 8), @1.0], !plan_.lowLatency))
                 return refuse("DataRateLimits");
-            if (s.bufferBits && s.bitrate)
-                (void)apply(session, UML_KEY(VBVBufferDuration), @(double(s.bufferBits) / double(s.bitrate)), false);
+            // VBVBufferDuration is only available on newer iOS releases.
+            // It is an optional tuning property, so preserve VBR operation on
+            // older deployment targets by applying it only when available.
+            if (s.bufferBits && s.bitrate) {
+                if (@available(iOS 26.0, *)) {
+                    (void)apply(session, UML_KEY(VBVBufferDuration), @(double(s.bufferBits) / double(s.bitrate)), false);
+                }
+            }
             break;
         case VideoRateControl::constantBitrate:
             if (!apply(session, UML_KEY(ConstantBitRate), @(s.bitrate), true)) return refuse("ConstantBitRate");
