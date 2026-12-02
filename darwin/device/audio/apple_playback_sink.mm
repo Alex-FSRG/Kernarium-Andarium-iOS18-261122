@@ -247,14 +247,11 @@ struct Output final {
     output.player = [[AVAudioPlayerNode alloc] init];
     [output.engine attachNode:output.player];
     if (format != nil && outputRouteUp(output.engine)) {
-        NSError* error = nil;
-        if ([output.engine connect:output.player
-                                to:output.engine.mainMixerNode
-                            format:format
-                             error:&error]) {
-            [output.engine prepare];
-            output.connected = true;
-        }
+        [output.engine connect:output.player
+                            to:output.engine.mainMixerNode
+                        format:format];
+        [output.engine prepare];
+        output.connected = true;
     }
     return output;
 }
@@ -342,9 +339,10 @@ public:
                       if (const auto flags = weakNotifications.lock())
                           flags->signal(flags->configurationChanged);
                     }];
-        /* On iOS 27+, observe the deactivation and resumption recommendation
-         * notifications. On older iOS releases, observe the interruption
-         * notification. */
+        /* Use the newer session notifications only when the build SDK declares
+         * them. Older SDKs, including the iOS 26.5 SDK, use the interruption
+         * notification on every supported deployment target. */
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270000
         if (@available(iOS 27.0, *)) {
             deactivationObserver_ = [[NSNotificationCenter defaultCenter]
                 addObserverForName:AVAudioSessionDidBecomeInactiveNotification
@@ -378,7 +376,9 @@ public:
                           }
                           flags->signal(flags->interruptionEnded);
                         }];
-        } else {
+        } else
+#endif
+        {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
             legacyInterruptionObserver_ = [[NSNotificationCenter defaultCenter]
@@ -499,17 +499,9 @@ public:
             // replacement is made, with the session active.
             if (!health_.mustReplace(outputRouteUp(engine_))) {
                 [engine_ disconnectNodeOutput:player_];
-                NSError* connectError = nil;
-                if (![engine_ connect:player_
-                                   to:engine_.mainMixerNode
-                               format:format_
-                                error:&connectError]) {
-                    configured_ = false;
-                    prepared_ = false;
-                    running_ = false;
-                    fault("the engine would not connect");
-                    return false;
-                }
+                [engine_ connect:player_
+                              to:engine_.mainMixerNode
+                          format:format_];
 #if !TARGET_OS_IPHONE
                 applyOutputCycle();
 #endif
@@ -1073,7 +1065,7 @@ private:
                       // of after the player's own start-up.
                       if (running) {
                           AVAudioPlayerNode* const player = output.player;
-                          (void)[player playAndReturnError:&error];
+                          [player play];
                           // The engine reports that it runs well before the
                           // audio hardware delivers its first cycle: a fifth
                           // of a second has been measured on the iPad mini
@@ -1144,7 +1136,6 @@ private:
     {
         bool playing = false;
         @try {
-            NSError* error = nil;
             if (!engine_.isRunning) {
                 // The engine stopped between the hand-back and now, as it does
                 // when the route goes: a start of this engine would fail for
@@ -1157,7 +1148,8 @@ private:
             }
             measureOutputLatency();
             leaveMute();
-            playing = [player_ playAndReturnError:&error];
+            [player_ play];
+            playing = true;
         } @catch (NSException*) {
         }
         if (playing) {
@@ -1536,10 +1528,9 @@ private:
                                                    : OutputStart::failed;
         }
         @try {
-            NSError* error = nil;
             measureOutputLatency();
-            if ([player_ playAndReturnError:&error])
-                return OutputStart::running;
+            [player_ play];
+            return OutputStart::running;
         } @catch (NSException*) {
         }
         return OutputStart::failed;
