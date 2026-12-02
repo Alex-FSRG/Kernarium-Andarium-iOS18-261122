@@ -59,8 +59,15 @@ static_assert(option::defaultToSpeaker ==
     AVAudioSessionCategoryOptionDefaultToSpeaker);
 static_assert(option::allowBluetoothA2DP ==
     AVAudioSessionCategoryOptionAllowBluetoothA2DP);
-static_assert(option::bluetoothHighQualityRecording ==
-    AVAudioSessionCategoryOptionBluetoothHighQualityRecording);
+
+/* iOS 26 added this option. Keep the plan's platform-independent bit, but do
+ * not pass it to AVAudioSession on older systems. */
+std::uint32_t supportedOptions(std::uint32_t options) noexcept
+{
+    if (@available(iOS 26.0, *))
+        return options;
+    return options & ~option::bluetoothHighQualityRecording;
+}
 
 /* The option bits whose loss changes where the audio goes. */
 constexpr std::uint32_t routingOptions = option::allowBluetoothHandsFree |
@@ -72,10 +79,11 @@ bool setCategory(AVAudioSession* session, const CategoryPlan& plan,
     NSString* const category = plan.category == Category::playAndRecord
         ? AVAudioSessionCategoryPlayAndRecord
         : AVAudioSessionCategoryPlayback;
+    const std::uint32_t effectiveOptions = supportedOptions(plan.options);
     if (![session
             setCategory:category
                    mode:AVAudioSessionModeDefault
-                options:static_cast<AVAudioSessionCategoryOptions>(plan.options)
+                options:static_cast<AVAudioSessionCategoryOptions>(effectiveOptions)
                   error:error])
         return false;
     heldPlan.reset();
@@ -90,8 +98,8 @@ bool setCategory(AVAudioSession* session, const CategoryPlan& plan,
     const NSUInteger reportedOptions = session.categoryOptions;
     if (![reportedCategory isEqualToString:category] ||
         ![reportedMode isEqualToString:AVAudioSessionModeDefault] ||
-        (reportedOptions & plan.options & routingOptions) !=
-            (plan.options & routingOptions)) {
+        (reportedOptions & effectiveOptions & routingOptions) !=
+            (effectiveOptions & routingOptions)) {
         static bool reported = false;
         if (!std::exchange(reported, true)) {
             std::fprintf(stderr,
