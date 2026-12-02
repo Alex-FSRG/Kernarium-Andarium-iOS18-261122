@@ -45,7 +45,8 @@ concurrency:
 jobs:
   build-and-release:
     name: Build & Publish IPAs
-    runs-on: macos-26
+    # The project uses Xcode's JSON .xcproj format, which requires Xcode 27+.
+    runs-on: xcode-27
     timeout-minutes: 90
 
     steps:
@@ -54,11 +55,33 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Select Xcode
+      - name: Select Xcode 27.2
         run: |
-          sudo xcode-select -switch /Applications/Xcode.app
-          echo "Xcode Version:"
+          # Xcode 27.2 supports the repository's JSON project.xcproj format.
+          XCODE_APP="/Applications/Xcode_27.2.app"
+          if [ ! -d "$XCODE_APP" ]; then
+            echo "::error title=Xcode 27.2 unavailable::$XCODE_APP was not found on this runner."
+            ls -1 /Applications | grep '^Xcode' || true
+            exit 1
+          fi
+
+          sudo xcode-select --switch "$XCODE_APP"
+          echo "Selected Xcode version:"
           xcodebuild -version
+
+          XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode / {print $2}')"
+          if [ "$XCODE_VERSION" != "27.2" ]; then
+            echo "::error title=Wrong Xcode version::Expected Xcode 27.2, got $XCODE_VERSION"
+            exit 1
+          fi
+
+          IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK version: $IOS_SDK_VERSION"
+          if [ "$IOS_SDK_VERSION" != "27.2" ]; then
+            echo "::error title=Wrong iOS SDK::Expected iOS SDK 27.2, got $IOS_SDK_VERSION"
+            exit 1
+          fi
+
           METAL4_HEADER="$(xcrun --sdk macosx --show-sdk-path)/System/Library/Frameworks/Metal.framework/Headers/MTL4CommandQueue.h"
           if [ ! -f "$METAL4_HEADER" ]; then
             echo "::error title=Metal 4 SDK unavailable::$METAL4_HEADER was not found"
