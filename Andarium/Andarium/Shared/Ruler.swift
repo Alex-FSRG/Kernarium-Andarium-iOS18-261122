@@ -239,7 +239,7 @@ struct SystemControls: View {
                 )
             }
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 30))
+        
     }
 
     private var processor: some View {
@@ -364,7 +364,7 @@ struct StoragePanel: View {
             Text("\(Formats.size(bytes: host.freeStorageBytes)) free on this \(host.name)")
                 .foregroundStyle(.secondary)
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 30))
+        
     }
 }
 

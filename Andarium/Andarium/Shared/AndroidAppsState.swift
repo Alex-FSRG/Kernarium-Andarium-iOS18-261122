@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+
 import AndariumCore
 import AppIntents
 import CoreSpotlight
@@ -8,6 +9,16 @@ import Foundation
 import ImageIO
 import Observation
 import UIKit
+
+/// iOS 18 has no Vision compatibility-process query. Treat it as false there;
+/// the host's idiom and other capability checks still gate the feature.
+extension ProcessInfo {
+    var isiOSAppOnVisionCompat: Bool {
+        if #available(iOS 26.1, *) { return isiOSAppOnVision }
+        return false
+    }
+}
+
 
 /// Where Android's apps come from and how one is opened, for Add to Home
 /// Screen: the runtime asks the tool in Android's image (`AndroidAppsCommands`)
@@ -480,7 +491,7 @@ nonisolated final class AndroidAppsHub: @unchecked Sendable {
     /// feature is offered there.
     static var processOffersAddToHomeScreen: Bool {
         let info = ProcessInfo.processInfo
-        return !info.isiOSAppOnMac && !info.isiOSAppOnVision
+        return !info.isiOSAppOnMac && !info.isiOSAppOnVisionCompat
     }
 
     /// Whether the apps are entities, in Spotlight and in the tiles.

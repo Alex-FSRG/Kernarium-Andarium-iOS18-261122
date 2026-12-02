@@ -148,10 +148,11 @@ final class GuestDisplayViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard sceneGeometryObservation == nil,
+        guard #available(iOS 26.0, *),
+              sceneGeometryObservation == nil,
               let scene = view.window?.windowScene else { return }
-        // An interactive window resize reports no transition of its own to
-        // hold across, so the scene's geometry says when the gesture runs.
+        // Interactive window resizing is reported by the newer scene geometry
+        // API. iOS 18 still handles ordinary size transitions above.
         sceneGeometryObservation = scene.observe(
             \.effectiveGeometry, options: [.initial, .new]
         ) { [weak self] scene, _ in

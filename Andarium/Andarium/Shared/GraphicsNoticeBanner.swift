@@ -32,7 +32,7 @@ struct GraphicsNoticeBanner: View {
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
         .frame(maxWidth: 480)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("graphics-notice")

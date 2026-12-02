@@ -41,7 +41,7 @@ struct HomeView: View {
                                 }
                             }
                         }
-                        .safeAreaBar(edge: .bottom) { startBar(wide: wide) }
+                        .safeAreaInset(edge: .bottom) { startBar(wide: wide) }
                     } else {
                         WelcomeView()
                     }
@@ -122,7 +122,7 @@ struct HomeView: View {
             .padding(.top, 8)
             .padding(.bottom, 20)
         }
-        .safeAreaBar(edge: .bottom) { startBar(wide: false) }
+        .safeAreaInset(edge: .bottom) { startBar(wide: false) }
         let second = ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 22) {
@@ -401,7 +401,7 @@ struct StartButton: View {
         .font(.body.weight(.semibold))
         .foregroundStyle(.white)
         .background(Capsule().fill(Color.accentColor))
-        .glassEffect(.regular.tint(Color.accentColor).interactive(), in: .capsule)
+        
         .opacity(blocked ? 0.4 : 1)
         .disabled(blocked)
     }
@@ -532,7 +532,7 @@ struct WelcomeView: View {
                     .font(.body.weight(.semibold))
                     .frame(width: 220, height: 50)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.borderedProminent)
             .disabled(!model.host.runsGuestGraphics)
             .padding(.top, 28)
             Spacer(minLength: 20)
@@ -595,7 +595,7 @@ struct NoticeCard: View {
                 .accessibilityElement(children: .combine)
                 if let action {
                     Button(action.label, action: action.perform)
-                        .buttonStyle(.glass)
+                        .buttonStyle(.bordered)
                         .controlSize(.small)
                         .padding(.top, 8)
                         .accessibilityHint(action.hint ?? "")
@@ -621,7 +621,7 @@ struct NoticeCard: View {
             }
         }
         .padding(14)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        
         .accessibilityElement(children: .contain)
     }
 
@@ -682,14 +682,14 @@ struct UnfinishedUpdateCard: View {
             }
             if canRestore {
                 Button("Restore") { Task { await model.restoreUpdate() } }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.bordered)
                     .controlSize(.regular)
                     .accessibilityIdentifier("home-update-restore")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        
     }
 
     private var text: String {
@@ -731,7 +731,7 @@ struct EraseCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
+        
     }
 }
 

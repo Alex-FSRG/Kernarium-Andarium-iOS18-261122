@@ -200,11 +200,10 @@ final class AndariumHostingController<Content: View>: UIHostingController<Conten
     private func currentInputs() -> SceneUpdateInputs? {
         if let inputsSource { return inputsSource() }
         guard let scene = view.window?.windowScene else { return nil }
-        let geometry = scene.effectiveGeometry
         return SceneUpdateInputs(
             scene: ObjectIdentifier(scene), driver: model.driver.map { ObjectIdentifier($0) },
-            sceneSize: geometry.coordinateSpace.bounds.size, screenSize: scene.screen.bounds.size,
-            interfaceOrientation: geometry.interfaceOrientation.rawValue, phase: model.phase,
+            sceneSize: scene.coordinateSpace.bounds.size, screenSize: scene.screen.bounds.size,
+            interfaceOrientation: scene.interfaceOrientation.rawValue, phase: model.phase,
             interfaceRotates: interfaceRotates)
     }
 

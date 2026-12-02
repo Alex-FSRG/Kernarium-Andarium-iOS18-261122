@@ -25,7 +25,6 @@ struct FolderPage: View {
             .background { FileDateProbe(width: $dateWidth) }
             .onGeometryChange(for: Bool.self) { $0.size.width >= 520 } action: { wide = $0 }
             .navigationTitle(GuestPath.name(of: path))
-            .navigationSubtitle(subtitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .task(id: LoadKey(path: path, available: model.filesAvailable)) {
@@ -228,7 +227,6 @@ struct FolderPage: View {
                 .disabled(browser.busy || !browser.canImport(into: browser.current))
             }
         }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .confirmationAction) {
             Button("Done", systemImage: "checkmark", action: close)
         }

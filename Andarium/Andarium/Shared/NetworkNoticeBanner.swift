@@ -93,7 +93,7 @@ struct NetworkNoticeBanner: View {
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
         .frame(maxWidth: 480, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("network-notice")

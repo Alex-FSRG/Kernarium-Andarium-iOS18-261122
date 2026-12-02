@@ -69,7 +69,7 @@ struct WhatsNewNotesList: View {
                                 WhatsNewEntryRow(entry: entry)
                             }
                         }
-                        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+                        
                     }
                 }
             }
@@ -148,7 +148,6 @@ struct WhatsNewEntryRow: View {
                     Label(place.words, systemImage: place.symbol)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .labelIconToTitleSpacing(5)
                         .padding(.top, 3)
                 }
             }

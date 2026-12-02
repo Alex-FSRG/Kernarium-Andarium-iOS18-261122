@@ -17,7 +17,7 @@ struct CameraPlatform {
     static var system: CameraPlatform {
         let info = ProcessInfo.processInfo
         return CameraPlatform(
-            isiOSAppOnMac: info.isiOSAppOnMac, isiOSAppOnVision: info.isiOSAppOnVision,
+            isiOSAppOnMac: info.isiOSAppOnMac, isiOSAppOnVision: info.isiOSAppOnVisionCompat,
             hasFrontCamera: { SystemCameraSource.hasFrontCamera })
     }
 
