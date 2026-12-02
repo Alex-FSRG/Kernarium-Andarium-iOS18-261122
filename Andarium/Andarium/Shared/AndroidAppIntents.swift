@@ -79,10 +79,12 @@ nonisolated struct AndroidAppQuery: EnumerableEntityQuery, IndexedEntityQuery {
     /// path to the index, which judges the switch and the catalog as they are
     /// then and offers only the apps that are listed. A write the index did not
     /// take is thrown, so that the system asks again.
+    @available(iOS 27.0, *)
     func reindexEntities(for identifiers: [AndroidAppEntity.ID], indexDescription: CSSearchableIndexDescription) async throws {
         try await AndroidAppsHub.shared.writer.reindex(identifiers)
     }
 
+    @available(iOS 27.0, *)
     func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
         try await AndroidAppsHub.shared.writer.reindex(nil)
     }
@@ -99,6 +101,7 @@ nonisolated struct AndroidAppRequestError: Error, CustomLocalizedStringResourceC
 struct OpenAndroidAppIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Android App"
     static let description = IntentDescription("Opens an app in Android.")
+    @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground(.immediate) }
 
     @Parameter(title: "App")
