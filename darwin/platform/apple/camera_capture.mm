@@ -24,6 +24,7 @@
 #import <ImageIO/ImageIO.h>
 
 #include <TargetConditionals.h>
+#include <Availability.h>
 #include <sys/sysctl.h>
 #include <time.h>
 
@@ -122,12 +123,14 @@ PhotoOutputFacts readCompensation(AVCapturePhotoOutput* output, CameraReading re
 {
     PhotoOutputFacts facts;
     facts.reading = reading;
-    @try {
-        const bool supported = output.cameraSensorOrientationCompensationSupported;
-        facts.compensationSupported = supported ? CameraFact::yes : CameraFact::no;
-        facts.compensationEnabled = supported && output.cameraSensorOrientationCompensationEnabled ? CameraFact::yes : CameraFact::no;
-    } @catch (NSException*) {
-        // The facts stay unknown.
+    if (@available(iOS 26.0, *)) {
+        @try {
+            const bool supported = output.cameraSensorOrientationCompensationSupported;
+            facts.compensationSupported = supported ? CameraFact::yes : CameraFact::no;
+            facts.compensationEnabled = supported && output.cameraSensorOrientationCompensationEnabled ? CameraFact::yes : CameraFact::no;
+        } @catch (NSException*) {
+            // The facts stay unknown.
+        }
     }
     return facts;
 }
@@ -141,14 +144,16 @@ PhotoOutputFacts readCompensation(AVCapturePhotoOutput* output, CameraReading re
 // Exif alone, and a camera that imitates one keeps its connection's own angle (photoConnectionTurnOf).
 PhotoOutputFacts keepStillOrientation(AVCapturePhotoOutput* output, const PresentedMounting& mounting)
 {
-    @try {
-        if (output.cameraSensorOrientationCompensationSupported) {
-            if (mounting.emulatesEarlierFront) output.cameraSensorOrientationCompensationEnabled = YES;
-            else output.cameraSensorOrientationCompensationEnabled = NO;
+    if (@available(iOS 26.0, *)) {
+        @try {
+            if (output.cameraSensorOrientationCompensationSupported) {
+                if (mounting.emulatesEarlierFront) output.cameraSensorOrientationCompensationEnabled = YES;
+                else output.cameraSensorOrientationCompensationEnabled = NO;
+            }
+        } @catch (NSException* exception) {
+            std::fprintf(stderr, "Camera: a photo output kept its orientation compensation: %s\n",
+                         exception.reason != nil ? exception.reason.UTF8String : "");
         }
-    } @catch (NSException* exception) {
-        std::fprintf(stderr, "Camera: a photo output kept its orientation compensation: %s\n",
-                     exception.reason != nil ? exception.reason.UTF8String : "");
     }
     PhotoOutputFacts facts = readCompensation(output, CameraReading::beforeCommit);
     const std::optional<std::uint32_t> turn = photoConnectionTurnOf(mounting);
@@ -157,6 +162,7 @@ PhotoOutputFacts keepStillOrientation(AVCapturePhotoOutput* output, const Presen
 }
 
 // The dynamic aspect ratios a device format lists (iOS 26), as the mask of aspectRatioBit.
+API_AVAILABLE(ios(26.0))
 std::uint8_t aspectRatiosOf(AVCaptureDeviceFormat* format)
 {
     std::uint8_t mask = 0;
@@ -170,6 +176,7 @@ std::uint8_t aspectRatiosOf(AVCaptureDeviceFormat* format)
     return mask;
 }
 
+API_AVAILABLE(ios(26.0))
 AVCaptureAspectRatio avRatioOf(CameraAspectRatio ratio)
 {
     switch (ratio) {
@@ -183,6 +190,7 @@ AVCaptureAspectRatio avRatioOf(CameraAspectRatio ratio)
     return nil;
 }
 
+API_AVAILABLE(ios(26.0))
 CameraAspectRatio ratioOfAV(AVCaptureAspectRatio ratio)
 {
     for (const auto candidate : {CameraAspectRatio::r1x1, CameraAspectRatio::r16x9, CameraAspectRatio::r9x16, CameraAspectRatio::r4x3,
@@ -200,10 +208,12 @@ CameraDeviceType deviceTypeOf(AVCaptureDeviceType type)
     if ([type isEqualToString:AVCaptureDeviceTypeBuiltInDualWideCamera]) return CameraDeviceType::dualWide;
     if ([type isEqualToString:AVCaptureDeviceTypeBuiltInTripleCamera]) return CameraDeviceType::triple;
     if ([type isEqualToString:AVCaptureDeviceTypeExternal]) return CameraDeviceType::external;
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
     if (@available(iOS 27.1, *)) {
         if ([type isEqualToString:AVCaptureDeviceTypeBuiltInOuterUltraWideCamera]) return CameraDeviceType::outerUltraWide;
         if ([type isEqualToString:AVCaptureDeviceTypeBuiltInInnerUltraWideCamera]) return CameraDeviceType::innerUltraWide;
     }
+#endif
     return CameraDeviceType::other;
 }
 
@@ -327,7 +337,7 @@ std::optional<VideoFormatFacts> factsOf(AVCaptureDeviceFormat* format, float zoo
     // largest over all its formats.
 #if TARGET_OS_IOS
     facts.maximumZoom = float(format.videoMaxZoomFactor) * zoomScale;
-    facts.aspectRatios = aspectRatiosOf(format);
+    if (@available(iOS 26.0, *)) facts.aspectRatios = aspectRatiosOf(format);
 #endif
     return facts;
 }
@@ -448,11 +458,13 @@ std::vector<Entry> discover()
     // constants are null, so they are named only where they exist. The
     // application's Camera row asks the same types for a front camera
     // (Andarium's SystemCameraSource.hasFrontCamera).
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
     if (@available(iOS 27.1, *)) {
         [types addObjectsFromArray:@[
             AVCaptureDeviceTypeBuiltInOuterUltraWideCamera, AVCaptureDeviceTypeBuiltInInnerUltraWideCamera
         ]];
     }
+#endif
 #endif
     AVCaptureDeviceDiscoverySession* session =
         [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes:types
@@ -469,7 +481,7 @@ std::vector<Entry> discover()
             const CMVideoDimensions dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription);
             squareFormats = squareFormats || (dimensions.width > 0 && dimensions.width == dimensions.height);
 #if TARGET_OS_IOS
-            dynamicRatios = dynamicRatios || format.supportedDynamicAspectRatios.count != 0;
+            if (@available(iOS 26.0, *)) dynamicRatios = dynamicRatios || format.supportedDynamicAspectRatios.count != 0;
 #endif
         }
     }
@@ -492,9 +504,11 @@ std::vector<Entry> discover()
         if ([type isEqualToString:AVCaptureDeviceTypeBuiltInWideAngleCamera]) info.lens = CameraLensKind::wide;
 #if TARGET_OS_IOS
         bool ultraWide = [type isEqualToString:AVCaptureDeviceTypeBuiltInUltraWideCamera];
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
         if (@available(iOS 27.1, *))
             ultraWide = ultraWide || [type isEqualToString:AVCaptureDeviceTypeBuiltInOuterUltraWideCamera] ||
                 [type isEqualToString:AVCaptureDeviceTypeBuiltInInnerUltraWideCamera];
+#endif
         if (ultraWide) info.lens = CameraLensKind::ultraWide;
         else if ([type isEqualToString:AVCaptureDeviceTypeBuiltInTelephotoCamera]) info.lens = CameraLensKind::telephoto;
         else if (device.virtualDevice) info.lens = CameraLensKind::zoom;
@@ -554,7 +568,9 @@ std::vector<Entry> discover()
             // photos that crop makes and the larger view of its two orientations; one that cannot be described is not
             // listed (formatSetOf does the same).
             std::optional<VideoFormatFacts> pinned;
-            if (aspectRatiosOf(format) != 0) {
+            std::uint8_t dynamicAspectRatios = 0;
+            if (@available(iOS 26.0, *)) dynamicAspectRatios = aspectRatiosOf(format);
+            if (dynamicAspectRatios != 0) {
                 const auto listed = factsOf(format, entry.zoomMultiplier);
                 pinned = listed ? presentedFormatOf(*listed, entry.mounting.connectionTurn) : std::nullopt;
                 if (!pinned) {
@@ -564,9 +580,15 @@ std::vector<Entry> discover()
                 dimensions = {std::int32_t(pinned->width), std::int32_t(pinned->height)};
             }
             multiCamera = format.multiCamSupported;
-            fieldOfView = std::max(fieldOfView, pinned ? pinnedFieldOfView([format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio3x4 geometricDistortionCorrected:NO],
-                                                                         [format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio4x3 geometricDistortionCorrected:NO])
-                                                       : format.videoFieldOfView);
+            if (@available(iOS 26.0, *)) {
+                const float fov = pinned
+                    ? pinnedFieldOfView([format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio3x4 geometricDistortionCorrected:NO],
+                                        [format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio4x3 geometricDistortionCorrected:NO])
+                    : format.videoFieldOfView;
+                fieldOfView = std::max(fieldOfView, fov);
+            } else {
+                fieldOfView = std::max(fieldOfView, format.videoFieldOfView);
+            }
             isoMinimum = std::min<std::uint32_t>(isoMinimum, std::uint32_t(std::ceil(format.minISO)));
             isoMaximum = std::max<std::uint32_t>(isoMaximum, std::uint32_t(std::floor(format.maxISO)));
             exposureMinimum = std::min(exposureMinimum, CMTimeGetSeconds(format.minExposureDuration));
@@ -868,6 +890,7 @@ struct RatioFacts {
     std::uint32_t height {};
 };
 
+API_AVAILABLE(ios(26.0))
 RatioFacts ratioFactsOf(AVCaptureDevice* device, CameraAspectRatio pinned)
 {
     RatioFacts facts;
@@ -909,19 +932,21 @@ bool activate(AVCaptureDevice* device, const Anchor& anchor, const std::optional
         if (device.activeFormat != anchor.format) device.activeFormat = anchor.format;
 #if TARGET_OS_IOS
         if (pinRatio && anchor.facts.pinnedRatio != CameraAspectRatio::none) {
-            // The change is asked for before the device is told, so that it is under way for whatever reads it, and a completion
-            // that comes at once is the change's own; a device that already holds the ratio completes it explicitly.
-            RatioDone done = ratioDone;
-            if (done) done({ratioPending, true, kCMTimeInvalid});
-            if (ratioOfAV(device.dynamicAspectRatio) != anchor.facts.pinnedRatio) {
-                [device setDynamicAspectRatio:avRatioOf(anchor.facts.pinnedRatio)
-                            completionHandler:^(CMTime syncTime, NSError* completion) {
-                    if (done)
-                        done({completion == nil ? 0 : std::int32_t(std::clamp<NSInteger>(completion.code, INT32_MIN + 1, INT32_MAX)), true,
-                              syncTime});
-                }];
-            } else if (done) {
-                done({0, false, kCMTimeInvalid});
+            if (@available(iOS 26.0, *)) {
+                // The change is asked for before the device is told, so that it is under way for whatever reads it, and a completion
+                // that comes at once is the change's own; a device that already holds the ratio completes it explicitly.
+                RatioDone done = ratioDone;
+                if (done) done({ratioPending, true, kCMTimeInvalid});
+                if (ratioOfAV(device.dynamicAspectRatio) != anchor.facts.pinnedRatio) {
+                    [device setDynamicAspectRatio:avRatioOf(anchor.facts.pinnedRatio)
+                                completionHandler:^(CMTime syncTime, NSError* completion) {
+                        if (done)
+                            done({completion == nil ? 0 : std::int32_t(std::clamp<NSInteger>(completion.code, INT32_MIN + 1, INT32_MAX)), true,
+                                  syncTime});
+                    }];
+                } else if (done) {
+                    done({0, false, kCMTimeInvalid});
+                }
             }
         }
 #else
@@ -1888,7 +1913,9 @@ private:
     // keeps what its note says.
     void noteRatio(CameraPresentation& held, std::size_t camera, CameraAspectRatio pinned)
     {
-        if (pinned != CameraAspectRatio::none) applyRatio(held, ratioFactsOf(entries_[camera].device, pinned));
+        if (pinned != CameraAspectRatio::none) {
+            if (@available(iOS 26.0, *)) applyRatio(held, ratioFactsOf(entries_[camera].device, pinned));
+        }
         if (const auto code = ratioNoteCode(ratioPins_.find(camera))) held.ratioError = *code;
     }
 
@@ -1907,10 +1934,13 @@ private:
     // held at, uncorrected for distortion; -1 where the host has none.
     static std::int16_t fieldOfViewOf(const Anchor& anchor)
     {
-        const float degrees = anchor.facts.pinnedRatio != CameraAspectRatio::none
-            ? pinnedFieldOfView([anchor.format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio3x4 geometricDistortionCorrected:NO],
-                                [anchor.format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio4x3 geometricDistortionCorrected:NO])
-            : anchor.format.videoFieldOfView;
+        float degrees = anchor.format.videoFieldOfView;
+        if (anchor.facts.pinnedRatio != CameraAspectRatio::none) {
+            if (@available(iOS 26.0, *)) {
+                degrees = pinnedFieldOfView([anchor.format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio3x4 geometricDistortionCorrected:NO],
+                                            [anchor.format videoFieldOfViewForAspectRatio:AVCaptureAspectRatio4x3 geometricDistortionCorrected:NO]);
+            }
+        }
         return degrees > 0 ? std::int16_t(std::lround(degrees)) : std::int16_t(-1);
     }
 
@@ -2020,6 +2050,7 @@ private:
     {
         const Anchor* anchor = anchorOf(camera);
         if (anchor == nullptr || anchor->facts.pinnedRatio == CameraAspectRatio::none) return RatioStillStep::proceed;
+        if (@available(iOS 26.0, *)) {
         const RatioFacts facts = ratioFactsOf(entries_[camera].device, anchor->facts.pinnedRatio);
         RatioPin pin;
         {
@@ -2042,6 +2073,8 @@ private:
                        "the device holds " + std::string(aspectRatioName(facts.now)) + ", not " + std::string(aspectRatioName(facts.pinned)));
         }
         return step;
+        }
+        return RatioStillStep::proceed;
     }
 
     // What a still does about the photo output's orientation compensation of a camera that imitates an earlier front
@@ -2052,6 +2085,7 @@ private:
     {
         const Entry& entry = entries_[camera];
         if (!entry.mounting.emulatesEarlierFront) return true;
+        if (@available(iOS 26.0, *)) {
         PhotoOutputFacts facts = readCompensation(output, CameraReading::afterCommit);
         CompensationStep step = stillCompensationStep(true, facts.compensationSupported, facts.compensationEnabled, facts.reading);
         if (step == CompensationStep::enable) {
@@ -2079,6 +2113,8 @@ private:
                "the photo output does not turn its stills (compensation supported " + std::string(factName(facts.compensationSupported)) +
                    ", on " + std::string(factName(facts.compensationEnabled)) + ", read after the configuration was committed): the camera takes no still");
         return false;
+        }
+        return true;
     }
 #else
     RatioStillStep ratioStepOf(std::size_t) { return RatioStillStep::proceed; }
@@ -2297,7 +2333,9 @@ private:
             return guarded(camera, [&] {
                 const bool activated = activate(entry.device, *anchor, rate, true, ratioDone(camera));
 #if TARGET_OS_IOS
-                if (anchor->facts.pinnedRatio != CameraAspectRatio::none) ratioFacts = ratioFactsOf(entry.device, anchor->facts.pinnedRatio);
+                if (anchor->facts.pinnedRatio != CameraAspectRatio::none) {
+                    if (@available(iOS 26.0, *)) ratioFacts = ratioFactsOf(entry.device, anchor->facts.pinnedRatio);
+                }
 #endif
                 return activated;
             });
@@ -2641,7 +2679,9 @@ private:
                           true, ratioDone(camera)))
                 return false;
 #if TARGET_OS_IOS
-            if (anchor->facts.pinnedRatio != CameraAspectRatio::none) ratioFacts = ratioFactsOf(entry.device, anchor->facts.pinnedRatio);
+            if (anchor->facts.pinnedRatio != CameraAspectRatio::none) {
+                if (@available(iOS 26.0, *)) ratioFacts = ratioFactsOf(entry.device, anchor->facts.pinnedRatio);
+            }
 #endif
 #if TARGET_OS_IOS
             // A camera that imitates an earlier front camera is held at its turn before the output's size is set again
@@ -3040,14 +3080,16 @@ void noteCompensation(uml::platform::CameraStillFailure& failure, AVCapturePhoto
 {
 #if TARGET_OS_IOS
     if (output == nil) return;
-    @try {
-        const bool supported = output.cameraSensorOrientationCompensationSupported;
-        failure.compensationSupported = supported ? uml::platform::CameraFact::yes : uml::platform::CameraFact::no;
-        failure.compensationEnabled = supported && output.cameraSensorOrientationCompensationEnabled
-            ? uml::platform::CameraFact::yes : uml::platform::CameraFact::no;
-        failure.compensationReading = uml::platform::CameraReading::afterCommit;
-    } @catch (NSException*) {
-        // The facts stay unknown.
+    if (@available(iOS 26.0, *)) {
+        @try {
+            const bool supported = output.cameraSensorOrientationCompensationSupported;
+            failure.compensationSupported = supported ? uml::platform::CameraFact::yes : uml::platform::CameraFact::no;
+            failure.compensationEnabled = supported && output.cameraSensorOrientationCompensationEnabled
+                ? uml::platform::CameraFact::yes : uml::platform::CameraFact::no;
+            failure.compensationReading = uml::platform::CameraReading::afterCommit;
+        } @catch (NSException*) {
+            // The facts stay unknown.
+        }
     }
 #else
     (void)failure;
