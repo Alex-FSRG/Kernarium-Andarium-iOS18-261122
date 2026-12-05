@@ -2582,10 +2582,26 @@ final class AppModel {
         BootSteps.current(preparingDisk: preparingDisk || preparingJitNow, milestone: bootTracker.milestone)
     }
 
-    /// The failure screen's copyable report.
+    /// The failure screen's copyable report, including the runtime's last
+    /// session record when it managed to write one.
     var runReport: String {
-        runEnd.report(
+        var report = runEnd.report(
             appVersion: system.appVersion, system: system, guest: guest, uptimeSeconds: runUptimeSeconds
         )
+
+        guard let diagnosticsDirectory else {
+            return report + "\n\nAndarium session record: diagnostics directory unavailable."
+        }
+
+        let recordURL = diagnosticsDirectory.appendingPathComponent(BugReportAttachments.sessionRecord)
+        guard let data = try? Data(contentsOf: recordURL), data.count <= SessionRecord.maximumBytes,
+            let text = String(data: data, encoding: .utf8), SessionRecord(text: text) != nil
+        else {
+            return report + "\n\nAndarium session record: unavailable or not written."
+        }
+
+        let safeText = DiagnosticRedaction.redact(text, containers: diagnosticsContainers)
+        report += "\n\n--- Andarium session record ---\n" + safeText
+        return report
     }
 }
