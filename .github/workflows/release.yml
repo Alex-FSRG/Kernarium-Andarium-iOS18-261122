@@ -207,24 +207,63 @@ jobs:
           fi
           echo "Verified kernel artifact directory: $EXPECTED_KERNEL_DIR"
 
-          # Keep the accepted Android system and AOT prebuilts available for
-          # Andarium's optional system-image staging step.
+          # The system archive must be installed with install-release.py.
+          # Merely extracting it into .build/ leaves .build/android/releases
+          # empty, while stage-system-image.py reads the accepted release from
+          # that exact directory. This was the reason the IPA could be tiny and
+          # ship without andarium-system/release-manifest.json.
           gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \
             --pattern "lineage24-*.tar.gz" \
             --dir "$DOWNLOAD_DIR"
 
-          for f in "$DOWNLOAD_DIR"/lineage24-*.tar.gz; do
-            if [ -f "$f" ]; then
-              echo "Extracting Android system prebuilt: $f"
-              tar -tzf "$f" >/dev/null
-              tar -xzf "$f" -C .build/
+          EXTRACT_DIR="$DOWNLOAD_DIR/extracted"
+          mkdir -p "$EXTRACT_DIR"
+
+          SYSTEM_ARCHIVE="$DOWNLOAD_DIR/lineage24-mainline6.18-4k-20261121-los24-r29.tar.gz"
+          AOT_ARCHIVE="$DOWNLOAD_DIR/lineage24-mainline6.18-4k-20261121-los24-r29-aot.tar.gz"
+          SYSTEM_SOURCE="$EXTRACT_DIR/lineage24-mainline6.18-4k-20261121-los24-r29"
+          AOT_SOURCE="$EXTRACT_DIR/lineage24-mainline6.18-4k-20261121-los24-r29-aot"
+
+          for archive in "$SYSTEM_ARCHIVE" "$AOT_ARCHIVE"; do
+            if [ ! -f "$archive" ]; then
+              echo "::error title=Missing Android prebuilt::Expected archive not found: $archive"
+              echo "Downloaded files:"
+              find "$DOWNLOAD_DIR" -maxdepth 1 -type f -print
+              exit 1
             fi
+            echo "Validating archive: $archive"
+            tar -tzf "$archive" >/dev/null
+            tar -xzf "$archive" -C "$EXTRACT_DIR"
           done
+
+          if [ ! -f "$SYSTEM_SOURCE/release-manifest.json" ]; then
+            echo "::error title=Invalid Android system archive::Expected release manifest at $SYSTEM_SOURCE/release-manifest.json"
+            echo "Extracted directories:"
+            find "$EXTRACT_DIR" -maxdepth 3 -print | head -120
+            exit 1
+          fi
+
+          if [ ! -f "$AOT_SOURCE/manifest.json" ] && [ ! -f "$AOT_SOURCE/aot-manifest.json" ]; then
+            echo "::error title=Invalid Android AOT archive::AOT manifest was not found in $AOT_SOURCE"
+            echo "Extracted directories:"
+            find "$EXTRACT_DIR" -maxdepth 3 -print | head -120
+            exit 1
+          fi
+
+          echo "Installing and verifying the accepted Android system and AOT prebuilts..."
+          python3 android/lineage-24/tools/install-release.py \
+            --source "$GITHUB_WORKSPACE/$SYSTEM_SOURCE" \
+            --aot-artifact "$GITHUB_WORKSPACE/$AOT_SOURCE"
+
+          echo "Verifying installed system image inputs:"
+          find .build/android/releases -maxdepth 4 -type f \
+            \( -name 'release-manifest.json' -o -name 'system.img' \) -print
+          test -f ".build/android/releases/lineage24-mainline6.18-4k-20261121-los24-r29/release-manifest.json"
 
           for f in "$DOWNLOAD_DIR"/*.zip; do
             if [ -f "$f" ]; then
               echo "Extracting ZIP prebuilt: $f"
-              unzip -q -o "$f" -d .build/
+              unzip -q -o "$f" -d "$EXTRACT_DIR"
             fi
           done
 
