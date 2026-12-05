@@ -30,6 +30,8 @@ extern "C" {
 #include <cstdio>
 #include <fcntl.h>
 #include <cstdlib>
+#include <dlfcn.h>
+#include <mach-o/dyld.h>
 #include <exception>
 #include <string>
 #include <string_view>
@@ -219,6 +221,99 @@ void writeGpuDiagnostic(const char* stage, const std::string& detail) noexcept
     }
 }
 
+namespace {
+
+const char* environmentValue(const char* name) noexcept
+{
+    const char* value = std::getenv(name);
+    return value == nullptr || *value == '\0' ? "(unset)" : value;
+}
+
+void setDiagnosticEnvironmentDefault(const char* name, const char* value) noexcept
+{
+    const char* current = std::getenv(name);
+    if (current == nullptr || *current == '\0')
+        (void)::setenv(name, value, 0);
+}
+
+void reportGpuRuntimeEnvironment() noexcept
+{
+    try {
+        // Install diagnostics before the first EGL call can initialize Mesa.
+        setDiagnosticEnvironmentDefault("EGL_LOG_LEVEL", "debug");
+        setDiagnosticEnvironmentDefault("MESA_DEBUG", "1");
+        setDiagnosticEnvironmentDefault("LIBGL_DEBUG", "verbose");
+
+        std::string details = "compiled_software_renderer=";
+        details += UML_GPU_SOFTWARE_RENDERER ? "yes" : "no";
+        details += " driver_override_variable=";
+        details += kDriverOverrideVariable;
+        details += " driver_override=";
+        details += environmentValue(kDriverOverrideVariable);
+        details += " gallium_driver=";
+        details += environmentValue("GALLIUM_DRIVER");
+        details += " libgl_always_software=";
+        details += environmentValue("LIBGL_ALWAYS_SOFTWARE");
+        details += " egl_log_level=";
+        details += environmentValue("EGL_LOG_LEVEL");
+        details += " mesa_debug=";
+        details += environmentValue("MESA_DEBUG");
+        details += " libgl_debug=";
+        details += environmentValue("LIBGL_DEBUG");
+        details += " dyld_framework_path=";
+        details += environmentValue("DYLD_FRAMEWORK_PATH");
+        details += " dyld_library_path=";
+        details += environmentValue("DYLD_LIBRARY_PATH");
+        writeGpuDiagnostic("gpu-runtime-environment", details);
+
+        void* eglInitializeSymbol = ::dlsym(RTLD_DEFAULT, "eglInitialize");
+        Dl_info symbolInfo {};
+        if (eglInitializeSymbol != nullptr &&
+            ::dladdr(eglInitializeSymbol, &symbolInfo) != 0 &&
+            symbolInfo.dli_fname != nullptr) {
+            writeGpuDiagnostic("egl-symbol-owner",
+                std::string("eglInitialize=") + symbolInfo.dli_fname +
+                " symbol=" + (symbolInfo.dli_sname == nullptr
+                    ? "(unknown)" : symbolInfo.dli_sname));
+        } else {
+            writeGpuDiagnostic("egl-symbol-owner",
+                "eglInitialize could not be resolved through RTLD_DEFAULT");
+        }
+
+        std::string images;
+        const std::uint32_t imageCount = _dyld_image_count();
+        for (std::uint32_t index = 0; index < imageCount; ++index) {
+            const char* imageName = _dyld_get_image_name(index);
+            if (imageName == nullptr)
+                continue;
+            const std::string_view name(imageName);
+            if (name.find("EGL") == std::string_view::npos &&
+                name.find("egl") == std::string_view::npos &&
+                name.find("Mesa") == std::string_view::npos &&
+                name.find("mesa") == std::string_view::npos &&
+                name.find("zink") == std::string_view::npos &&
+                name.find("swrast") == std::string_view::npos &&
+                name.find("llvmpipe") == std::string_view::npos &&
+                name.find("softpipe") == std::string_view::npos &&
+                name.find("epoxy") == std::string_view::npos &&
+                name.find("KosmicKrisp") == std::string_view::npos &&
+                name.find("virgl") == std::string_view::npos)
+                continue;
+            if (!images.empty())
+                images += " | ";
+            images += imageName;
+        }
+        writeGpuDiagnostic("gpu-loaded-images",
+            images.empty() ? "no matching GPU/EGL images in dyld image list"
+                           : images);
+    } catch (...) {
+        writeGpuDiagnostic("gpu-runtime-environment",
+            "diagnostic collection raised an exception");
+    }
+}
+
+} // namespace
+
 HostGlProvider::~HostGlProvider()
 {
     std::lock_guard lock(mutex_);
@@ -241,24 +336,23 @@ void* HostGlProvider::display() noexcept
     try {
         std::lock_guard lock(mutex_);
         writeGpuDiagnostic("provider-display", "begin");
-        if (!bindClientApi()) {
-            writeGpuDiagnostic("provider-display", "failed: eglBindAPI");
-            return nullptr;
-        }
         if (void* publishedDisplay =
                 display_.load(std::memory_order_acquire)) {
             return publishedDisplay;
         }
         // Mesa selects its Gallium driver from the process environment before
-        // the display is created, and the packaged provider offers exactly one
-        // driver. Set it here rather than inheriting an ambient choice, but
-        // leave a value that already names it alone: another component may
-        // hold a copy of the environment taken earlier, and an application
-        // that has one sets this value at launch for that reason.
+        // the first EGL call. Set the packaged driver's override and enable
+        // Mesa diagnostics before eglBindAPI/eglQueryString can initialize
+        // the loader. Preserve an explicit matching app setting.
         const char* driverOverride = std::getenv(kDriverOverrideVariable);
         if (driverOverride == nullptr ||
             std::string_view(driverOverride) != kDriverOverride) {
-            ::setenv(kDriverOverrideVariable, kDriverOverride, 1);
+            (void)::setenv(kDriverOverrideVariable, kDriverOverride, 1);
+        }
+        reportGpuRuntimeEnvironment();
+        if (!bindClientApi()) {
+            writeGpuDiagnostic("provider-display", "failed: eglBindAPI");
+            return nullptr;
         }
         const EGLDeviceEXT device = softwareDevice();
         if (device == EGL_NO_DEVICE_EXT) {
