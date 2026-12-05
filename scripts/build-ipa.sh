@@ -217,10 +217,24 @@ if [ "$APP" = "both" ] || [ "$APP" = "Andarium" ]; then
 		"$ROOT_DIR/Kernarium/scripts/package-ios-frameworks.sh" --runtimes android
 	fi
 
-	mkdir -p "$ROOT_DIR/.build/andarium-system"
-	if [ -d "$ROOT_DIR/.build/android/releases" ] && [ "$(ls -A "$ROOT_DIR/.build/android/releases")" ]; then
-		"$ROOT_DIR/Andarium/scripts/stage-system-image.py" || true
-	fi
+	# Stage the guest system before archiving Andarium. Never produce an IPA
+	# when the system release is absent or staging fails.
+	SYSTEM_RELEASES="$ROOT_DIR/.build/android/releases"
+	SYSTEM_STAGE="$ROOT_DIR/.build/andarium-system"
+
+	[ -d "$SYSTEM_RELEASES" ] ||
+		fail "Android system releases directory is missing: $SYSTEM_RELEASES"
+	[ "$(ls -A "$SYSTEM_RELEASES")" ] ||
+		fail "Android system releases directory is empty: $SYSTEM_RELEASES"
+
+	rm -rf "$SYSTEM_STAGE"
+	mkdir -p "$SYSTEM_STAGE"
+	[ -f "$ROOT_DIR/Andarium/scripts/stage-system-image.py" ] ||
+		fail "system staging script is missing: Andarium/scripts/stage-system-image.py"
+	"$ROOT_DIR/Andarium/scripts/stage-system-image.py" ||
+		fail "system image staging failed; refusing to package an incomplete Andarium IPA"
+	[ -d "$SYSTEM_STAGE" ] && [ "$(ls -A "$SYSTEM_STAGE")" ] ||
+		fail "system staging completed without producing files in $SYSTEM_STAGE"
 
 	package_ipa Andarium "$ROOT_DIR/Andarium/Andarium.xcodeproj" Andarium
 fi
