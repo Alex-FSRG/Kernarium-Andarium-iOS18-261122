@@ -28,9 +28,12 @@ extern "C" {
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
+#include <fcntl.h>
 #include <cstdlib>
+#include <exception>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 #include <vector>
 
 namespace uml::gpu {
@@ -59,12 +62,24 @@ constexpr const char* kProviderMarker =
 
 void reportEglFailure(const char* operation) noexcept
 {
+    const EGLint error = eglGetError();
     std::fprintf(
         stderr,
         "%s EGL %s failed: 0x%04x\n",
         kProviderName,
         operation,
-        static_cast<unsigned int>(eglGetError()));
+        static_cast<unsigned int>(error));
+    writeGpuDiagnostic("egl-failure",
+        std::string(operation) + " error=0x" +
+        [] (unsigned int value) {
+            constexpr char digits[] = "0123456789abcdef";
+            std::string encoded(4, '0');
+            for (int i = 3; i >= 0; --i) {
+                encoded[static_cast<std::size_t>(i)] = digits[value & 0xfU];
+                value >>= 4U;
+            }
+            return encoded;
+        }(static_cast<unsigned int>(error)));
 }
 
 // The rendering API an EGL thread is bound to is per-thread state whose
@@ -76,8 +91,10 @@ void reportEglFailure(const char* operation) noexcept
 // reaches EGL instead.
 bool bindClientApi() noexcept
 {
-    if (eglBindAPI(kClientApi) == EGL_TRUE)
+    if (eglBindAPI(kClientApi) == EGL_TRUE) {
+        writeGpuDiagnostic("egl-bind-api", "EGL_OPENGL_API selected");
         return true;
+    }
     reportEglFailure("API binding");
     return false;
 }
@@ -110,8 +127,16 @@ EGLDeviceEXT softwareDevice()
 {
     const char* clientExtensions =
         eglQueryString(EGL_NO_DISPLAY, EGL_EXTENSIONS);
-    if (!hasExtension(clientExtensions, "EGL_EXT_device_enumeration") ||
-        !hasExtension(clientExtensions, "EGL_EXT_explicit_device")) {
+    const bool hasEnumeration =
+        hasExtension(clientExtensions, "EGL_EXT_device_enumeration");
+    const bool hasExplicitDevice =
+        hasExtension(clientExtensions, "EGL_EXT_explicit_device");
+    writeGpuDiagnostic("egl-client-extensions",
+        std::string("device_enumeration=") +
+        (hasEnumeration ? "yes" : "no") + " explicit_device=" +
+        (hasExplicitDevice ? "yes" : "no") + " extensions=" +
+        (clientExtensions == nullptr ? "(null)" : clientExtensions));
+    if (!hasEnumeration || !hasExplicitDevice) {
         std::fprintf(
             stderr,
             "%s EGL offers no explicit device selection\n",
@@ -135,13 +160,20 @@ EGLDeviceEXT softwareDevice()
         return EGL_NO_DEVICE_EXT;
     }
     devices.resize(static_cast<std::size_t>(std::max(count, 0)));
+    writeGpuDiagnostic("egl-device-enumeration",
+        "device_count=" + std::to_string(devices.size()));
+    std::size_t index = 0;
     for (const auto device : devices) {
-        if (hasExtension(
-                queryDeviceString(device, EGL_EXTENSIONS),
-                "EGL_MESA_device_software")) {
+        const char* extensions = queryDeviceString(device, EGL_EXTENSIONS);
+        if (hasExtension(extensions, "EGL_MESA_device_software")) {
+            writeGpuDiagnostic("egl-software-device",
+                "selected_index=" + std::to_string(index) +
+                " extensions=" + (extensions == nullptr ? "(null)" : extensions));
             return device;
         }
+        ++index;
     }
+    writeGpuDiagnostic("egl-software-device", "no EGL_MESA_device_software device found");
     std::fprintf(stderr, "%s EGL has no software device\n", kProviderName);
     return EGL_NO_DEVICE_EXT;
 }
@@ -154,6 +186,38 @@ std::string glString(GLenum name)
 }
 
 } // namespace
+
+void writeGpuDiagnostic(const char* stage, const std::string& detail) noexcept
+{
+    try {
+        const char* path = std::getenv("UML_GPU_DIAGNOSTICS_PATH");
+        if (path == nullptr || *path == '\0')
+            return;
+        const int fd = ::open(
+            path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+        if (fd < 0)
+            return;
+        const std::string line = std::string("GPU stage: ") +
+            (stage == nullptr ? "unknown" : stage) + "\nGPU detail: " +
+            detail + "\n";
+        const char* cursor = line.data();
+        std::size_t remaining = line.size();
+        while (remaining != 0) {
+            const ssize_t written = ::write(fd, cursor, remaining);
+            if (written > 0) {
+                cursor += written;
+                remaining -= static_cast<std::size_t>(written);
+                continue;
+            }
+            if (written < 0 && errno == EINTR)
+                continue;
+            break;
+        }
+        (void)::close(fd);
+    } catch (...) {
+        // Diagnostics must never change the renderer's failure path.
+    }
+}
 
 HostGlProvider::~HostGlProvider()
 {
@@ -176,8 +240,11 @@ void* HostGlProvider::display() noexcept
 {
     try {
         std::lock_guard lock(mutex_);
-        if (!bindClientApi())
+        writeGpuDiagnostic("provider-display", "begin");
+        if (!bindClientApi()) {
+            writeGpuDiagnostic("provider-display", "failed: eglBindAPI");
             return nullptr;
+        }
         if (void* publishedDisplay =
                 display_.load(std::memory_order_acquire)) {
             return publishedDisplay;
@@ -194,8 +261,10 @@ void* HostGlProvider::display() noexcept
             ::setenv(kDriverOverrideVariable, kDriverOverride, 1);
         }
         const EGLDeviceEXT device = softwareDevice();
-        if (device == EGL_NO_DEVICE_EXT)
+        if (device == EGL_NO_DEVICE_EXT) {
+            writeGpuDiagnostic("provider-display", "failed: no software EGL device");
             return nullptr;
+        }
         const EGLAttrib displayAttributes[] {
             EGL_DEVICE_EXT, reinterpret_cast<EGLAttrib>(device),
             EGL_NONE,
@@ -213,6 +282,9 @@ void* HostGlProvider::display() noexcept
             (void)eglTerminate(eglDisplay);
             return nullptr;
         }
+        writeGpuDiagnostic("egl-initialize",
+            "success version=" + std::to_string(major) + "." +
+            std::to_string(minor));
         const EGLint configAttributes[] {
             EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
             EGL_RENDERABLE_TYPE, kRenderableType,
@@ -236,10 +308,15 @@ void* HostGlProvider::display() noexcept
             return nullptr;
         }
         config_ = eglConfig;
+        writeGpuDiagnostic("egl-config", "selected one pbuffer OpenGL config");
         std::fputs(kProviderMarker, stderr);
         display_.store(eglDisplay, std::memory_order_release);
         return eglDisplay;
+    } catch (const std::exception& error) {
+        writeGpuDiagnostic("provider-display-exception", error.what());
+        return nullptr;
     } catch (...) {
+        writeGpuDiagnostic("provider-display-exception", "unknown exception");
         return nullptr;
     }
 }
@@ -382,6 +459,12 @@ void* HostGlProvider::createContext(
         if (parameters.version != 2 || parameters.compat_ctx ||
             parameters.major_ver < 3 ||
             parameters.major_ver > 4) {
+            writeGpuDiagnostic("egl-context-create",
+                "rejected parameters version=" +
+                std::to_string(parameters.version) + " major=" +
+                std::to_string(parameters.major_ver) + " minor=" +
+                std::to_string(parameters.minor_ver) + " compat=" +
+                (parameters.compat_ctx ? "yes" : "no"));
             return nullptr;
         }
         // display() also binds the calling thread to the desktop API, which a
@@ -407,6 +490,10 @@ void* HostGlProvider::createContext(
             EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR,
             EGL_NONE,
         };
+        writeGpuDiagnostic("egl-context-create",
+            "requested=" + std::to_string(parameters.major_ver) + "." +
+            std::to_string(parameters.minor_ver) + " shared=" +
+            (parameters.shared ? "yes" : "no"));
         const auto context = eglCreateContext(
             eglDisplay, eglConfig, shared, attributes);
         if (context == EGL_NO_CONTEXT) {
@@ -415,6 +502,7 @@ void* HostGlProvider::createContext(
         }
         if (!parameters.shared)
             sharedContext_ = context;
+        writeGpuDiagnostic("egl-context-create", "success");
         return context;
     } catch (...) {
         return nullptr;
@@ -451,6 +539,7 @@ int HostGlProvider::makeCurrent(void* context) noexcept
             EGL_NO_SURFACE,
             EGL_NO_SURFACE,
             static_cast<EGLContext>(context)) == EGL_TRUE) {
+        writeGpuDiagnostic("egl-make-current", "success");
         return 0;
     }
     reportEglFailure("make-current");
