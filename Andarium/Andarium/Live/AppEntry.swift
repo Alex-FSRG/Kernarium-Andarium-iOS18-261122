@@ -222,7 +222,17 @@ struct AppEntry {
             print("Andarium: the previous process ended out of the foreground; the guest starts again from boot")
         }
         // The session records and MetricKit's reports live beside the marker.
+        // Create the directory before handing a record path to the native runtime:
+        // the runtime can fail before it has a chance to create parent folders.
+        do {
+            try FileManager.default.createDirectory(
+                at: markerDirectory, withIntermediateDirectories: true, attributes: nil)
+            print("Andarium diagnostics: directory ready (\(markerDirectory.lastPathComponent))")
+        } catch {
+            print("Andarium diagnostics: could not create directory: \(error.localizedDescription)")
+        }
         let sessionRecord = markerDirectory.appendingPathComponent(BugReportAttachments.sessionRecord)
+        print("Andarium diagnostics: session record path prepared (\(sessionRecord.lastPathComponent))")
         model.adoptDiagnostics(
             in: markerDirectory, containers: Self.containerPaths(), endedOutOfForeground: closedInBackground)
         ExitReports.shared.start(keepingIn: markerDirectory)
