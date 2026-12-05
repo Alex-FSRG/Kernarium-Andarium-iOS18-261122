@@ -168,104 +168,74 @@ jobs:
           restore-keys: |
             macos-26-arm64-build-cache-
 
-      - name: Fetch prebuilt release assets
+      - name: Fetch and install compatible Android prebuilts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
           UPSTREAM_REPO="imxieyi/Kernarium"
-          UPSTREAM_RELEASE="andarium-1.1"
+          KERNEL_RELEASE="andarium-1.1"
+          SYSTEM_RELEASE="1.0b15-release"
           DOWNLOAD_DIR=".build/downloads"
+          EXTRACT_DIR="$DOWNLOAD_DIR/extracted"
           KERNEL_ARTIFACTS_DIR=".build/kernel/artifacts"
 
-          echo "Downloading accepted prebuilts from ${UPSTREAM_REPO}@${UPSTREAM_RELEASE}..."
-          mkdir -p "$DOWNLOAD_DIR" "$KERNEL_ARTIFACTS_DIR" .build/android/releases
+          mkdir -p "$DOWNLOAD_DIR" "$EXTRACT_DIR" "$KERNEL_ARTIFACTS_DIR" .build/android/releases
 
-          # The Android kernel bundle must be extracted directly into
-          # .build/kernel/artifacts, as required by the kernel artifact verifier.
-          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \
-            --pattern "android-6.18-*.tar.gz" \
-            --dir "$DOWNLOAD_DIR"
+          echo "Downloading the accepted kernel bundle from ${UPSTREAM_REPO}@${KERNEL_RELEASE}..."
+          gh release download "$KERNEL_RELEASE" --repo "$UPSTREAM_REPO" \\
+            --pattern "android-6.18-*.tar.gz" --dir "$DOWNLOAD_DIR"
 
-          KERNEL_ARCHIVE="$(find "$DOWNLOAD_DIR" -maxdepth 1 -type f -name 'android-6.18-*.tar.gz' -print -quit)"
-          if [ -z "$KERNEL_ARCHIVE" ]; then
-            echo "::error title=Missing Android kernel bundle::No android-6.18 kernel archive was downloaded."
+          KERNEL_ARCHIVE="$DOWNLOAD_DIR/android-6.18-arm64-4k-20261119-6.18.60-ca1.tar.gz"
+          if [ ! -f "$KERNEL_ARCHIVE" ]; then
+            echo "::error title=Missing Android kernel bundle::Expected $KERNEL_ARCHIVE"
+            find "$DOWNLOAD_DIR" -maxdepth 1 -type f -print
             exit 1
           fi
-
-          echo "Extracting kernel bundle: $KERNEL_ARCHIVE"
           tar -tzf "$KERNEL_ARCHIVE" >/dev/null
           tar -xzf "$KERNEL_ARCHIVE" -C "$KERNEL_ARTIFACTS_DIR"
 
           EXPECTED_KERNEL_DIR="$KERNEL_ARTIFACTS_DIR/android-6.18-arm64-4k-20261119-6.18.60-ca1"
-          if [ ! -d "$EXPECTED_KERNEL_DIR" ]; then
+          test -d "$EXPECTED_KERNEL_DIR" || {
             echo "::error title=Invalid Android kernel bundle::Expected directory not found: $EXPECTED_KERNEL_DIR"
-            echo "Extracted entries:"
             find "$KERNEL_ARTIFACTS_DIR" -maxdepth 3 -print | head -80
             exit 1
-          fi
-          echo "Verified kernel artifact directory: $EXPECTED_KERNEL_DIR"
+          }
+          echo "Verified accepted kernel bundle: $EXPECTED_KERNEL_DIR"
 
-          # The system archive must be installed with install-release.py.
-          # Merely extracting it into .build/ leaves .build/android/releases
-          # empty, while stage-system-image.py reads the accepted release from
-          # that exact directory. This was the reason the IPA could be tiny and
-          # ship without andarium-system/release-manifest.json.
-          gh release download "$UPSTREAM_RELEASE" --repo "$UPSTREAM_REPO" \
-            --pattern "lineage24-*.tar.gz" \
+          # This checkout pins Android release r28 (schema 7, no root record).
+          # Do not feed it the newer r29 archive, whose root record requires
+          # verifier support that this iOS 18 fork does not contain.
+          echo "Downloading the system release matching this checkout..."
+          gh release download "$SYSTEM_RELEASE" --repo "$UPSTREAM_REPO" \\
+            --pattern "lineage24-mainline6.18-4k-20261115-los24-r28.tar.gz" \\
             --dir "$DOWNLOAD_DIR"
 
-          EXTRACT_DIR="$DOWNLOAD_DIR/extracted"
-          mkdir -p "$EXTRACT_DIR"
-
-          SYSTEM_ARCHIVE="$DOWNLOAD_DIR/lineage24-mainline6.18-4k-20261121-los24-r29.tar.gz"
-          AOT_ARCHIVE="$DOWNLOAD_DIR/lineage24-mainline6.18-4k-20261121-los24-r29-aot.tar.gz"
-          SYSTEM_SOURCE="$EXTRACT_DIR/lineage24-mainline6.18-4k-20261121-los24-r29"
-          AOT_SOURCE="$EXTRACT_DIR/lineage24-mainline6.18-4k-20261121-los24-r29-aot"
-
-          for archive in "$SYSTEM_ARCHIVE" "$AOT_ARCHIVE"; do
-            if [ ! -f "$archive" ]; then
-              echo "::error title=Missing Android prebuilt::Expected archive not found: $archive"
-              echo "Downloaded files:"
-              find "$DOWNLOAD_DIR" -maxdepth 1 -type f -print
-              exit 1
-            fi
-            echo "Validating archive: $archive"
-            tar -tzf "$archive" >/dev/null
-            tar -xzf "$archive" -C "$EXTRACT_DIR"
-          done
-
-          if [ ! -f "$SYSTEM_SOURCE/release-manifest.json" ]; then
-            echo "::error title=Invalid Android system archive::Expected release manifest at $SYSTEM_SOURCE/release-manifest.json"
-            echo "Extracted directories:"
-            find "$EXTRACT_DIR" -maxdepth 3 -print | head -120
+          SYSTEM_ARCHIVE="$DOWNLOAD_DIR/lineage24-mainline6.18-4k-20261115-los24-r28.tar.gz"
+          SYSTEM_SOURCE="$EXTRACT_DIR/lineage24-mainline6.18-4k-20261115-los24-r28"
+          if [ ! -f "$SYSTEM_ARCHIVE" ]; then
+            echo "::error title=Missing accepted Android system::Expected $SYSTEM_ARCHIVE"
+            find "$DOWNLOAD_DIR" -maxdepth 1 -type f -print
             exit 1
           fi
 
-          if [ ! -f "$AOT_SOURCE/manifest.json" ] && [ ! -f "$AOT_SOURCE/aot-manifest.json" ]; then
-            echo "::error title=Invalid Android AOT archive::AOT manifest was not found in $AOT_SOURCE"
-            echo "Extracted directories:"
+          tar -tzf "$SYSTEM_ARCHIVE" >/dev/null
+          tar -xzf "$SYSTEM_ARCHIVE" -C "$EXTRACT_DIR"
+          test -f "$SYSTEM_SOURCE/release-manifest.json" || {
+            echo "::error title=Invalid Android system archive::Missing release-manifest.json"
             find "$EXTRACT_DIR" -maxdepth 3 -print | head -120
             exit 1
-          fi
+          }
 
-          echo "Installing and verifying the accepted Android system and AOT prebuilts..."
-          python3 android/lineage-24/tools/install-release.py \
-            --source "$GITHUB_WORKSPACE/$SYSTEM_SOURCE" \
-            --aot-artifact "$GITHUB_WORKSPACE/$AOT_SOURCE"
+          echo "Installing and verifying accepted Android release r28..."
+          python3 android/lineage-24/tools/install-release.py \\
+            --source "$GITHUB_WORKSPACE/$SYSTEM_SOURCE"
 
-          echo "Verifying installed system image inputs:"
-          find .build/android/releases -maxdepth 4 -type f \
-            \( -name 'release-manifest.json' -o -name 'system.img' \) -print
-          test -f ".build/android/releases/lineage24-mainline6.18-4k-20261121-los24-r29/release-manifest.json"
-
-          for f in "$DOWNLOAD_DIR"/*.zip; do
-            if [ -f "$f" ]; then
-              echo "Extracting ZIP prebuilt: $f"
-              unzip -q -o "$f" -d "$EXTRACT_DIR"
-            fi
-          done
+          INSTALLED_RELEASE=".build/android/releases/lineage24-mainline6.18-4k-20261115-los24-r28"
+          test -f "$INSTALLED_RELEASE/release-manifest.json"
+          test -s "$INSTALLED_RELEASE/guest/system.img"
+          echo "Verified installed system release: $INSTALLED_RELEASE"
 
       - name: Build and Package IPAs
         run: |
