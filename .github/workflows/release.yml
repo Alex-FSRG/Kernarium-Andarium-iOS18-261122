@@ -184,8 +184,7 @@ jobs:
           mkdir -p "$DOWNLOAD_DIR" "$EXTRACT_DIR" "$KERNEL_ARTIFACTS_DIR" .build/android/releases
 
           echo "Downloading the accepted kernel bundle from ${UPSTREAM_REPO}@${KERNEL_RELEASE}..."
-          gh release download "$KERNEL_RELEASE" --repo "$UPSTREAM_REPO" \\
-            --pattern "android-6.18-*.tar.gz" --dir "$DOWNLOAD_DIR"
+          gh release download "$KERNEL_RELEASE" --repo "$UPSTREAM_REPO" --pattern "android-6.18-*.tar.gz" --dir "$DOWNLOAD_DIR"
 
           KERNEL_ARCHIVE="$DOWNLOAD_DIR/android-6.18-arm64-4k-20261119-6.18.60-ca1.tar.gz"
           if [ ! -f "$KERNEL_ARCHIVE" ]; then
@@ -208,9 +207,7 @@ jobs:
           # Do not feed it the newer r29 archive, whose root record requires
           # verifier support that this iOS 18 fork does not contain.
           echo "Downloading the system release matching this checkout..."
-          gh release download "$SYSTEM_RELEASE" --repo "$UPSTREAM_REPO" \\
-            --pattern "lineage24-mainline6.18-4k-20261115-los24-r28.tar.gz" \\
-            --dir "$DOWNLOAD_DIR"
+          gh release download "$SYSTEM_RELEASE" --repo "$UPSTREAM_REPO" --pattern "lineage24-mainline6.18-4k-20261115-los24-r28.tar.gz" --dir "$DOWNLOAD_DIR"
 
           SYSTEM_ARCHIVE="$DOWNLOAD_DIR/lineage24-mainline6.18-4k-20261115-los24-r28.tar.gz"
           SYSTEM_SOURCE="$EXTRACT_DIR/lineage24-mainline6.18-4k-20261115-los24-r28"
@@ -229,8 +226,7 @@ jobs:
           }
 
           echo "Installing and verifying accepted Android release r28..."
-          python3 android/lineage-24/tools/install-release.py \\
-            --source "$GITHUB_WORKSPACE/$SYSTEM_SOURCE"
+          python3 android/lineage-24/tools/install-release.py --source "$GITHUB_WORKSPACE/$SYSTEM_SOURCE"
 
           INSTALLED_RELEASE=".build/android/releases/lineage24-mainline6.18-4k-20261115-los24-r28"
           test -f "$INSTALLED_RELEASE/release-manifest.json"
