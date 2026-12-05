@@ -22,10 +22,13 @@
 
 #include <atomic>
 #include <chrono>
+#include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <condition_variable>
 #include <memory>
+#include <limits.h>
 #include <mutex>
 #include <new>
 #include <optional>
@@ -1800,6 +1803,48 @@ extern "C" int uml_emulator_get_capabilities(
 	return UML_EMULATOR_OK;
 }
 
+namespace {
+
+void appendRunBoundaryProbe(
+    int argc, const char *const argv[], const char *stage, const char *detail) noexcept
+{
+    const char *recordPath = nullptr;
+    if (argv != nullptr) {
+        for (int index = 0; index < argc; ++index) {
+            const char *argument = argv[index];
+            constexpr char prefix[] = "--session-record=";
+            if (argument != nullptr &&
+                std::strncmp(argument, prefix, sizeof(prefix) - 1U) == 0) {
+                recordPath = argument + sizeof(prefix) - 1U;
+                break;
+            }
+        }
+    }
+    if (recordPath == nullptr || recordPath[0] == '\0')
+        return;
+    char path[PATH_MAX];
+    const int pathLength = std::snprintf(
+        path, sizeof(path), "%s.probe.txt", recordPath);
+    if (pathLength <= 0 || static_cast<std::size_t>(pathLength) >= sizeof(path))
+        return;
+    const int descriptor = ::open(
+        path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+    if (descriptor < 0)
+        return;
+    char message[2048];
+    const int messageLength = std::snprintf(
+        message, sizeof(message), "\nAndarium C API boundary probe\nstage: %s\ndetail: %s\n",
+        stage != nullptr ? stage : "unknown",
+        detail != nullptr ? detail : "(none)");
+    if (messageLength > 0)
+        (void)::write(descriptor, message,
+            static_cast<std::size_t>(messageLength) < sizeof(message)
+                ? static_cast<std::size_t>(messageLength) : sizeof(message) - 1U);
+    (void)::close(descriptor);
+}
+
+} // namespace
+
 extern "C" int uml_emulator_run(uml_emulator *emulator, int argc,
 			       const char *const argv[], const char *const envp[])
 {
@@ -1808,8 +1853,16 @@ extern "C" int uml_emulator_run(uml_emulator *emulator, int argc,
 	try {
 		return emulator->implementation.run(argc, argv, envp);
 	} catch (const std::bad_alloc &) {
+		appendRunBoundaryProbe(argc, argv, "uml_emulator_run-catch-bad_alloc",
+			"std::bad_alloc");
 		return -UML_EMULATOR_OUT_OF_MEMORY;
+	} catch (const std::exception &error) {
+		appendRunBoundaryProbe(argc, argv, "uml_emulator_run-catch-std",
+			error.what());
+		return -UML_EMULATOR_RUNTIME_ERROR;
 	} catch (...) {
+		appendRunBoundaryProbe(argc, argv, "uml_emulator_run-catch-unknown",
+			"non-standard exception");
 		return -UML_EMULATOR_RUNTIME_ERROR;
 	}
 }
