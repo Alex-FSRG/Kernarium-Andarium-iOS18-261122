@@ -271,6 +271,8 @@ epoxy_resolver_stub_t handleMissingGlEntryPoint(const char* name) noexcept
         stderr,
         "Virgl rejected unavailable host GL entry point: %s\n",
         name == nullptr ? "(unknown)" : name);
+    writeGpuDiagnostic("missing-gl-entrypoint",
+        name == nullptr ? "(unknown)" : name);
     /*
      * Libepoxy normally aborts here. Its supported failure-handler contract
      * allows a fallback stub; Virgl's public operation wrapper then turns the
@@ -425,9 +427,15 @@ VirglRenderer::VirglRenderer()
             virgl_renderer_set_device_memory_pool(nullptr);
         }
 #endif
+        writeGpuDiagnostic("virgl-init",
+            "begin flags=" + std::to_string(rendererFlags));
         const int result =
             virgl_renderer_init(this, rendererFlags, &callbacks);
+        writeGpuDiagnostic("virgl-init",
+            "returned result=" + std::to_string(result));
         const int checkedResult = checkGlDispatchResult(result);
+        writeGpuDiagnostic("virgl-init",
+            "checked_result=" + std::to_string(checkedResult));
         if (checkedResult != 0) {
             if (result == 0)
                 virgl_renderer_cleanup(this);
