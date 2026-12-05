@@ -11,6 +11,10 @@ struct virgl_renderer_gl_ctx_param;
 
 namespace uml::gpu {
 
+// Append a diagnostic line to the session probe file when the app runtime
+// supplied UML_GPU_DIAGNOSTICS_PATH. Safe to call from EGL callbacks.
+void writeGpuDiagnostic(const char* stage, const std::string& detail) noexcept;
+
 // Owns the single product-fixed host GL facade. The public renderer retains
 // only an opaque pointer to this object, so provider state cannot change the
 // layout seen by protocol, transport, or application consumers.
