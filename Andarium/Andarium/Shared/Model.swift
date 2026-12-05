@@ -2604,6 +2604,16 @@ final class AppModel {
         report += "\nDirectory: \(safeDirectory)"
         report += "\nSession record exists: \(recordExists ? "yes" : "no")"
 
+        let runtimeProbeURL = diagnosticsDirectory.appendingPathComponent(
+            BugReportAttachments.sessionRecord + ".probe.txt")
+        if let probeData = try? Data(contentsOf: runtimeProbeURL),
+           let probeText = String(data: probeData, encoding: .utf8) {
+            report += "\n\n--- Native runtime early-exit probe ---\n"
+            report += DiagnosticRedaction.redact(probeText, containers: diagnosticsContainers)
+        } else {
+            report += "\nNative runtime early-exit probe: not written."
+        }
+
         if let attributes = try? manager.attributesOfItem(atPath: diagnosticsDirectory.path) {
             if let type = attributes[.type] as? FileAttributeType {
                 report += "\nDirectory type: \(type.rawValue)"
