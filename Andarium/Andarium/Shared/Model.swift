@@ -2582,26 +2582,66 @@ final class AppModel {
         BootSteps.current(preparingDisk: preparingDisk || preparingJitNow, milestone: bootTracker.milestone)
     }
 
-    /// The failure screen's copyable report, including the runtime's last
-    /// session record when it managed to write one.
+    /// The failure screen's copyable report, including detailed information
+    /// about whether the runtime's session record was created and readable.
     var runReport: String {
         var report = runEnd.report(
             appVersion: system.appVersion, system: system, guest: guest, uptimeSeconds: runUptimeSeconds
         )
 
         guard let diagnosticsDirectory else {
-            return report + "\n\nAndarium session record: diagnostics directory unavailable."
+            return report + "\n\nAndarium diagnostics: directory URL is unavailable in the model."
         }
 
+        let manager = FileManager.default
         let recordURL = diagnosticsDirectory.appendingPathComponent(BugReportAttachments.sessionRecord)
-        guard let data = try? Data(contentsOf: recordURL), data.count <= SessionRecord.maximumBytes,
-            let text = String(data: data, encoding: .utf8), SessionRecord(text: text) != nil
-        else {
-            return report + "\n\nAndarium session record: unavailable or not written."
+        let directoryExists = manager.fileExists(atPath: diagnosticsDirectory.path)
+        let recordExists = manager.fileExists(atPath: recordURL.path)
+        let safeDirectory = DiagnosticRedaction.redact(
+            diagnosticsDirectory.path, containers: diagnosticsContainers)
+        report += "\n\n--- Andarium diagnostics probe ---"
+        report += "\nDirectory exists: \(directoryExists ? "yes" : "no")"
+        report += "\nDirectory: \(safeDirectory)"
+        report += "\nSession record exists: \(recordExists ? "yes" : "no")"
+
+        if let attributes = try? manager.attributesOfItem(atPath: diagnosticsDirectory.path) {
+            if let type = attributes[.type] as? FileAttributeType {
+                report += "\nDirectory type: \(type.rawValue)"
+            }
+            if let permissions = attributes[.posixPermissions] as? NSNumber {
+                report += String(format: "\nDirectory permissions: %04o", permissions.intValue)
+            }
         }
 
-        let safeText = DiagnosticRedaction.redact(text, containers: diagnosticsContainers)
-        report += "\n\n--- Andarium session record ---\n" + safeText
+        guard recordExists else {
+            report += "\nSession record read: skipped (file does not exist)."
+            return report
+        }
+
+        do {
+            let attributes = try manager.attributesOfItem(atPath: recordURL.path)
+            let size = (attributes[.size] as? NSNumber)?.intValue ?? -1
+            report += "\nSession record size: \(size) bytes"
+            let data = try Data(contentsOf: recordURL)
+            guard data.count <= SessionRecord.maximumBytes else {
+                report += "\nSession record read: rejected (larger than \(SessionRecord.maximumBytes) bytes)."
+                return report
+            }
+            guard let text = String(data: data, encoding: .utf8) else {
+                report += "\nSession record read: failed (not valid UTF-8)."
+                return report
+            }
+            guard SessionRecord(text: text) != nil else {
+                report += "\nSession record read: succeeded, but its format was not recognized."
+                report += "\nRecord preview: \(String(text.prefix(1200)))"
+                return report
+            }
+            report += "\nSession record read: OK"
+            report += "\n\n--- Andarium session record ---\n"
+            report += DiagnosticRedaction.redact(text, containers: diagnosticsContainers)
+        } catch {
+            report += "\nSession record read error: \(error.localizedDescription)"
+        }
         return report
     }
 }
