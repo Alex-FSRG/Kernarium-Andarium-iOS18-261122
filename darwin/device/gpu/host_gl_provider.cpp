@@ -372,8 +372,65 @@ void* HostGlProvider::display() noexcept
         EGLint major = 0;
         EGLint minor = 0;
         if (eglInitialize(eglDisplay, &major, &minor) != EGL_TRUE) {
-            reportEglFailure("initialization");
+            const EGLint explicitError = eglGetError();
+            writeGpuDiagnostic(
+                "egl-explicit-device-init",
+                "failed error=0x" + [] (unsigned int value) {
+                    constexpr char digits[] = "0123456789abcdef";
+                    std::string encoded(4, '0');
+                    for (int i = 3; i >= 0; --i) {
+                        encoded[static_cast<std::size_t>(i)] = digits[value & 0xfU];
+                        value >>= 4U;
+                    }
+                    return encoded;
+                }(static_cast<unsigned int>(explicitError)));
             (void)eglTerminate(eglDisplay);
+
+            // Compare the explicit-device path against Mesa's ordinary
+            // surfaceless display. This is diagnostic only: even if the
+            // default display initializes, do not publish or retain it here,
+            // because it may be shared with another EGL client in-process.
+            const EGLDisplay defaultDisplay = eglGetPlatformDisplay(
+                EGL_PLATFORM_SURFACELESS_MESA, nullptr, nullptr);
+            if (defaultDisplay == EGL_NO_DISPLAY) {
+                const EGLint fallbackError = eglGetError();
+                writeGpuDiagnostic(
+                    "egl-default-surfaceless-probe",
+                    "get-display failed error=0x" + [] (unsigned int value) {
+                        constexpr char digits[] = "0123456789abcdef";
+                        std::string encoded(4, '0');
+                        for (int i = 3; i >= 0; --i) {
+                            encoded[static_cast<std::size_t>(i)] = digits[value & 0xfU];
+                            value >>= 4U;
+                        }
+                        return encoded;
+                    }(static_cast<unsigned int>(fallbackError)));
+            } else {
+                EGLint fallbackMajor = 0;
+                EGLint fallbackMinor = 0;
+                if (eglInitialize(defaultDisplay, &fallbackMajor, &fallbackMinor) == EGL_TRUE) {
+                    writeGpuDiagnostic(
+                        "egl-default-surfaceless-probe",
+                        "initialize success version=" +
+                        std::to_string(fallbackMajor) + "." +
+                        std::to_string(fallbackMinor));
+                    (void)eglTerminate(defaultDisplay);
+                } else {
+                    const EGLint fallbackError = eglGetError();
+                    writeGpuDiagnostic(
+                        "egl-default-surfaceless-probe",
+                        "initialize failed error=0x" + [] (unsigned int value) {
+                            constexpr char digits[] = "0123456789abcdef";
+                            std::string encoded(4, '0');
+                            for (int i = 3; i >= 0; --i) {
+                                encoded[static_cast<std::size_t>(i)] = digits[value & 0xfU];
+                                value >>= 4U;
+                            }
+                            return encoded;
+                        }(static_cast<unsigned int>(fallbackError)));
+                    (void)eglTerminate(defaultDisplay);
+                }
+            }
             return nullptr;
         }
         writeGpuDiagnostic("egl-initialize",
