@@ -86,8 +86,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <fcntl.h>
 #include <filesystem>
 #include <memory>
+#include <limits.h>
 #include <mutex>
 #include <new>
 #include <optional>
@@ -130,6 +132,32 @@ extern const unsigned char uml_boot_init_end[]
 }
 
 namespace {
+
+void appendRuntimeProbe(
+    const char* sessionRecordPath, const char* stage, const char* detail) noexcept
+{
+    if (sessionRecordPath == nullptr || sessionRecordPath[0] == '\0')
+        return;
+    char path[PATH_MAX];
+    const int pathLength = std::snprintf(
+        path, sizeof(path), "%s.probe.txt", sessionRecordPath);
+    if (pathLength <= 0 || static_cast<std::size_t>(pathLength) >= sizeof(path))
+        return;
+    const int descriptor = ::open(
+        path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+    if (descriptor < 0)
+        return;
+    char message[2048];
+    const int messageLength = std::snprintf(
+        message, sizeof(message), "\nAndarium runtime boundary probe\nstage: %s\ndetail: %s\n",
+        stage != nullptr ? stage : "unknown",
+        detail != nullptr ? detail : "(none)");
+    if (messageLength > 0)
+        (void)::write(descriptor, message,
+            static_cast<std::size_t>(messageLength) < sizeof(message)
+                ? static_cast<std::size_t>(messageLength) : sizeof(message) - 1U);
+    (void)::close(descriptor);
+}
 
 [[noreturn]] void guestTimerMaskFailure() noexcept
 {
@@ -2753,9 +2781,20 @@ int runtimeRun(
         return result;
     } catch (const std::exception& error) {
         std::fprintf(stderr, "Kernarium: startup failed: %s\n", error.what());
+        const char* recordPath = nullptr;
+        if (boot != nullptr &&
+            boot->struct_size >= bootSizeBeforeSessionRecord)
+            recordPath = boot->session_record_path;
+        appendRuntimeProbe(recordPath, "runtimeRun-catch-std", error.what());
         return -UML_EMULATOR_RUNTIME_ERROR;
     } catch (...) {
         std::fputs("Kernarium: startup failed\n", stderr);
+        const char* recordPath = nullptr;
+        if (boot != nullptr &&
+            boot->struct_size >= bootSizeBeforeSessionRecord)
+            recordPath = boot->session_record_path;
+        appendRuntimeProbe(recordPath, "runtimeRun-catch-unknown",
+            "non-standard exception");
         return -UML_EMULATOR_RUNTIME_ERROR;
     }
 }
