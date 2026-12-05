@@ -43,6 +43,7 @@ extern "C" {
 #endif
 
 #include <cerrno>
+#include <fcntl.h>
 #include <cstdio>
 #include <unistd.h>
 
@@ -531,10 +532,44 @@ public:
 	[[nodiscard]] int run(int argc, const char *const argv[],
 			      const char *const envp[])
 	{
+		/* A separate, append-only probe survives failures that happen before
+		 * begin_session_record() can create the normal session.txt file. */
+		auto probe_failure = [&](const char *stage, int result) {
+			constexpr std::string_view prefix{"--session-record="};
+			std::string probe_path;
+			if (argc > 0 && argv != nullptr) {
+				for (int i = 0; i < argc; ++i) {
+					if (argv[i] == nullptr) continue;
+					const std::string_view argument{argv[i]};
+					if (argument.starts_with(prefix) && argument.size() > prefix.size()) {
+						probe_path.assign(argument.substr(prefix.size()));
+						probe_path += ".probe.txt";
+						break;
+					}
+				}
+			}
+			dprintf(STDERR_FILENO,
+				"Andarium runtime probe: stage=%s result=%d\n", stage, result);
+			if (!probe_path.empty()) {
+				int fd;
+				do {
+					fd = open(probe_path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+				} while (fd < 0 && errno == EINTR);
+				if (fd >= 0) {
+					(void)dprintf(fd, "Andarium runtime probe\nstage: %s\nresult: %d\nerrno: %d\n\n",
+						stage, result, errno);
+					(void)close(fd);
+				} else {
+					dprintf(STDERR_FILENO,
+						"Andarium runtime probe: cannot write probe file: errno=%d\n", errno);
+				}
+			}
+			return result;
+		};
 		if (argc < 0 || (argc != 0 && argv == nullptr))
-			return -UML_EMULATOR_INVALID_ARGUMENT;
+			return probe_failure("invalid-arguments", -UML_EMULATOR_INVALID_ARGUMENT);
 		if (kernel_view_.empty())
-			return -UML_EMULATOR_UNSUPPORTED;
+			return probe_failure("kernel-image-empty", -UML_EMULATOR_UNSUPPORTED);
 		ProcessAddressSpaceAdmission process_admission;
 		::uml::runtime::RunScope run_scope{runtime_};
 		/* Declared after RunScope so the session-owned executor pool drains
@@ -544,7 +579,7 @@ public:
 		 */
 		TranslationCacheRunScope translation_cache_run;
 		if (!run_scope.entered())
-			return -UML_EMULATOR_RUNTIME_ERROR;
+			return probe_failure("run-scope-enter", -UML_EMULATOR_RUNTIME_ERROR);
 		clear_run_end();
 		/* A process runs one guest, and that guest may restart itself: this
 		 * handle's guest, after a run that ended with a restart, goes back to
@@ -552,15 +587,15 @@ public:
 		 * before it names the console, maps a kernel window or reaches a
 		 * kernel that would find no guest RAM left to claim. */
 		if (!restartable_ && ::uml::runtime::process_guest_spent())
-			return -UML_EMULATOR_UNSUPPORTED;
+			return probe_failure("guest-process-already-spent", -UML_EMULATOR_UNSUPPORTED);
 #if UML_EMULATOR_TESTING
 		invoke_admission_hook(after_handle_admission_hook);
 #endif
 		auto prepared = prepare_emulator_options(argc, argv, rootfs_);
 		if (!prepared.valid || prepared.arguments.empty())
-			return -UML_EMULATOR_INVALID_ARGUMENT;
+			return probe_failure("prepare-emulator-options", -UML_EMULATOR_INVALID_ARGUMENT);
 		if (runtime_.set_execution_engine(prepared.engine) != 0)
-			return -UML_EMULATOR_UNSUPPORTED;
+			return probe_failure("set-execution-engine", -UML_EMULATOR_UNSUPPORTED);
 		runtime_.set_top_byte_ignore(prepared.top_byte_ignore);
 		/* Before any executor reads it, so before any table of the
 		 * component exists: the component runs only with the release it was
@@ -575,7 +610,7 @@ public:
 				.system_sha256 = prepared.aot_system_sha256};
 			if (!::uml::runtime::select_aot(prepared.aot,
 				    prepared.aot_release_stated ? &release : nullptr))
-				return -UML_EMULATOR_UNSUPPORTED;
+				return probe_failure("aot-release-selection", -UML_EMULATOR_UNSUPPORTED);
 		}
 		if (!prepared.informational)
 			prepare_guest_hibernation(prepared.guest_hibernation);
@@ -591,7 +626,7 @@ public:
 		    !::uml::runtime::set_translation_cache_budget(
 				prepared.jit_cache_budget, prepared.guest_cpus,
 				prepared.jit_executor_cache_budget))
-			return -UML_EMULATOR_RUNTIME_ERROR;
+			return probe_failure("translation-cache-budget", -UML_EMULATOR_RUNTIME_ERROR);
 		/* Before any gadget executor exists, for the same reason; an
 		 * x86-64 address space starts on the gadget engine in a JIT run
 		 * too. The limit the launch states for a host that sets none comes
@@ -606,7 +641,7 @@ public:
 		}
 		/* A JIT run activates the managed multi-vCPU executor pool. */
 		if (!translation_cache_run.enter(jit_run))
-			return -UML_EMULATOR_RUNTIME_ERROR;
+			return probe_failure("translation-cache-run-enter", -UML_EMULATOR_RUNTIME_ERROR);
 		auto &arguments = prepared.arguments;
 		std::vector<char *> argument_pointers;
 		argument_pointers.reserve(arguments.size() + 1);
@@ -625,14 +660,14 @@ public:
 			environment_pointers.push_back(entry.data());
 		environment_pointers.push_back(nullptr);
 		if (!process_admission.enter(runtime_))
-			return -UML_EMULATOR_RUNTIME_ERROR;
+			return probe_failure("process-address-space-admission", -UML_EMULATOR_RUNTIME_ERROR);
 		/* Another run may have claimed the guest while this one waited for
 		 * admission. */
 		if (restartable_) {
 			if (const int refused = hand_back_guest(); refused != 0)
-				return refused;
+				return probe_failure("hand-back-previous-guest", refused);
 		} else if (::uml::runtime::process_guest_spent()) {
-			return -UML_EMULATOR_UNSUPPORTED;
+			return probe_failure("guest-process-already-spent-after-admission", -UML_EMULATOR_UNSUPPORTED);
 		}
 		/* Readies the guest console's location before the guest binds it,
 		 * and removes it when the run returns, however the guest ended. */
@@ -642,12 +677,12 @@ public:
 			prepared.guest_memory_bytes);
 		if (!native_layout.valid)
 			return native_layout.reservation_failed ?
-				-UML_EMULATOR_RUNTIME_ERROR :
-				-UML_EMULATOR_INVALID_ARGUMENT;
+				probe_failure("native-kernel-layout-reservation", -UML_EMULATOR_RUNTIME_ERROR) :
+				probe_failure("native-kernel-layout-invalid", -UML_EMULATOR_INVALID_ARGUMENT);
 		const ::uml::runtime::NativeKernelLayoutScope layout_scope{
 			native_layout};
 		if (!layout_scope.entered())
-			return -UML_EMULATOR_RUNTIME_ERROR;
+			return probe_failure("native-kernel-layout-scope-enter", -UML_EMULATOR_RUNTIME_ERROR);
 		/* Where the host sets no limit and the launch stated one, a Mac run
 		 * says when its footprint goes past it: the line iOS would have
 		 * ended the process at. It ends with the run. */
@@ -680,8 +715,9 @@ public:
 					&::uml::runtime::memory_terms);
 				::uml::runtime::set_run_figures_reader(
 					&::uml::runtime::run_figures);
-				(void)::uml::runtime::begin_session_record(
-					prepared.session_record_path, arguments);
+				if (!::uml::runtime::begin_session_record(
+					prepared.session_record_path, arguments))
+					(void)probe_failure("session-record-open", -UML_EMULATOR_RUNTIME_ERROR);
 				run_end_recorder.emplace(*this);
 				stall_watch = ::uml::runtime::start_stall_watch();
 			}
@@ -698,8 +734,9 @@ public:
 				&::uml::runtime::memory_terms);
 			::uml::runtime::set_run_figures_reader(
 				&::uml::runtime::run_figures);
-			(void)::uml::runtime::begin_session_record(
-				prepared.session_record_path, arguments);
+			if (!::uml::runtime::begin_session_record(
+				prepared.session_record_path, arguments))
+				(void)probe_failure("session-record-open", -UML_EMULATOR_RUNTIME_ERROR);
 			run_end_recorder.emplace(*this);
 			stall_watch = ::uml::runtime::start_stall_watch();
 #if !UML_EMULATOR_TESTING
@@ -715,7 +752,7 @@ public:
 			environment_pointers.data());
 		return result;
 #else
-		return -UML_EMULATOR_UNSUPPORTED;
+		return probe_failure("kernel-runner-not-compiled", -UML_EMULATOR_UNSUPPORTED);
 #endif
 	}
 
