@@ -101,6 +101,10 @@ bool bindClientApi() noexcept
     return false;
 }
 
+// Declared here because softwareDevice() installs the callback before its
+// implementation appears later in this translation unit.
+void installEglDebugCallback(const char* clientExtensions) noexcept;
+
 bool hasExtension(const char* extensions, std::string_view name) noexcept
 {
     if (extensions == nullptr)
