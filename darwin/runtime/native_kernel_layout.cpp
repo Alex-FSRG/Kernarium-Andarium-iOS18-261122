@@ -4,7 +4,9 @@
 #include "host_environment.hpp"
 #include "memory/mmu/address_layout.hpp"
 
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 
 #include <sys/mman.h>
@@ -90,18 +92,41 @@ NativeKernelLayout prepare_native_kernel_layout(
 	std::size_t guest_memory) noexcept
 {
 	const auto product = native_kernel_placement(guest_memory);
-	if (!product.geometry.valid)
-		return product.geometry;
+	const auto &geometry = product.geometry;
+	std::fprintf(stderr,
+		"UML_NATIVE_LAYOUT_DIAG stage=geometry guest_bytes=%llu "
+		"placement=%s valid=%d start=0x%llx end=0x%llx "
+		"length=%llu link=0x%llx ceiling=0x%llx\n",
+		static_cast<unsigned long long>(guest_memory),
+		product.placement == WindowPlacement::exact ? "exact" : "anywhere",
+		geometry.valid ? 1 : 0,
+		static_cast<unsigned long long>(geometry.window_start),
+		static_cast<unsigned long long>(geometry.window_end),
+		static_cast<unsigned long long>(geometry.valid ?
+			geometry.window_end - geometry.window_start : 0),
+		static_cast<unsigned long long>(DARWIN_UML_NATIVE_LINK_ADDRESS),
+		static_cast<unsigned long long>(DARWIN_UML_NATIVE_ADDRESS_CEILING));
+	if (!geometry.valid) {
+		std::fprintf(stderr,
+			"UML_NATIVE_LAYOUT_DIAG stage=geometry result=invalid "
+			"guest_bytes=%llu\n",
+			static_cast<unsigned long long>(guest_memory));
+		return geometry;
+	}
 	const auto layout = reserve_process_native_window(
-		product.geometry, product.placement);
+		geometry, product.placement);
 	if (!layout.valid) {
 		std::fprintf(stderr,
-			"UML: cannot reserve a %llu-byte native kernel window\n",
-			static_cast<unsigned long long>(
-				product.geometry.window_end -
-				product.geometry.window_start));
+			"UML_NATIVE_LAYOUT_DIAG stage=reservation result=failed "
+			"reservation_failed=1\n");
 		return {.reservation_failed = true};
 	}
+	std::fprintf(stderr,
+		"UML_NATIVE_LAYOUT_DIAG stage=reservation result=success "
+		"start=0x%llx end=0x%llx bias=0x%llx\n",
+		static_cast<unsigned long long>(layout.window_start),
+		static_cast<unsigned long long>(layout.window_end),
+		static_cast<unsigned long long>(layout.load_bias));
 	return layout;
 }
 
@@ -173,22 +198,93 @@ NativeKernelLayout reserve_native_kernel_window(
 	 * told. The loader and guest RAM map over the reservation in place.
 	 */
 	const std::size_t reservation = host_reservation_length(length);
-	void *reserved = mmap(reinterpret_cast<void *>(geometry.window_start),
-		reservation, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1,
-		0);
-	if (reserved != MAP_FAILED &&
-	    reinterpret_cast<std::uintptr_t>(reserved) != geometry.window_start) {
-		munmap(reserved, reservation);
-		reserved = placement == WindowPlacement::exact ? MAP_FAILED :
-			mmap(nullptr, reservation, PROT_NONE,
+	const auto page_size = static_cast<std::uintptr_t>(getpagesize());
+	const auto guest_page = static_cast<std::uintptr_t>(
+		DARWIN_UML_GUEST_PAGE_SIZE);
+	const auto hint = reinterpret_cast<void *>(geometry.window_start);
+	std::fprintf(stderr,
+		"UML_NATIVE_LAYOUT_DIAG stage=mmap-begin hint=0x%llx "
+		"length=0x%llx host_page=%llu guest_page=%llu "
+		"placement=%s\n",
+		static_cast<unsigned long long>(geometry.window_start),
+		static_cast<unsigned long long>(reservation),
+		static_cast<unsigned long long>(page_size),
+		static_cast<unsigned long long>(guest_page),
+		placement == WindowPlacement::exact ? "exact" : "anywhere");
+
+	errno = 0;
+	void *reserved = mmap(hint, reservation, PROT_NONE,
+		MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+	const int hinted_errno = errno;
+	const bool hinted_failed = reserved == MAP_FAILED;
+	const auto hinted_address = hinted_failed ? std::uintptr_t{0} :
+		reinterpret_cast<std::uintptr_t>(reserved);
+	std::fprintf(stderr,
+		"UML_NATIVE_LAYOUT_DIAG stage=mmap-hinted result=%s "
+		"address=0x%llx errno=%d errno_text=%s exact_match=%d\n",
+		hinted_failed ? "MAP_FAILED" : "mapped",
+		static_cast<unsigned long long>(hinted_address),
+		hinted_errno, hinted_failed ? std::strerror(hinted_errno) : "n/a",
+		!hinted_failed && hinted_address == geometry.window_start ? 1 : 0);
+
+	if (!hinted_failed && hinted_address != geometry.window_start) {
+		errno = 0;
+		const int unmap_result = munmap(reserved, reservation);
+		const int unmap_errno = errno;
+		std::fprintf(stderr,
+			"UML_NATIVE_LAYOUT_DIAG stage=mmap-hint-release "
+			"result=%d errno=%d\n", unmap_result, unmap_errno);
+		if (placement == WindowPlacement::exact) {
+			std::fprintf(stderr,
+				"UML_NATIVE_LAYOUT_DIAG stage=mmap-fallback "
+				"skipped=exact-placement\n");
+			reserved = MAP_FAILED;
+		} else {
+			errno = 0;
+			reserved = mmap(nullptr, reservation, PROT_NONE,
 				MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+			const int fallback_errno = errno;
+			const bool fallback_failed = reserved == MAP_FAILED;
+			const auto fallback_address = fallback_failed ?
+				std::uintptr_t{0} :
+				reinterpret_cast<std::uintptr_t>(reserved);
+			std::fprintf(stderr,
+				"UML_NATIVE_LAYOUT_DIAG stage=mmap-fallback result=%s "
+				"address=0x%llx errno=%d errno_text=%s\n",
+				fallback_failed ? "MAP_FAILED" : "mapped",
+				static_cast<unsigned long long>(fallback_address),
+				fallback_errno,
+				fallback_failed ? std::strerror(fallback_errno) : "n/a");
+		}
 	}
-	if (reserved == MAP_FAILED)
+	if (reserved == MAP_FAILED) {
+		std::fprintf(stderr,
+			"UML_NATIVE_LAYOUT_DIAG stage=mmap-result result=failed "
+			"hint_errno=%d\n", hinted_errno);
 		return {};
+	}
 	const auto base = reinterpret_cast<std::uintptr_t>(reserved);
-	if ((base & (DARWIN_UML_GUEST_PAGE_SIZE - 1U)) != 0U ||
-	    base < DARWIN_UML_NATIVE_LINK_ADDRESS) {
-		munmap(reserved, reservation);
+	const bool aligned =
+		(base & (DARWIN_UML_GUEST_PAGE_SIZE - 1U)) == 0U;
+	const bool above_link = base >= DARWIN_UML_NATIVE_LINK_ADDRESS;
+	std::fprintf(stderr,
+		"UML_NATIVE_LAYOUT_DIAG stage=mmap-validate base=0x%llx "
+		"end=0x%llx aligned=%d above_link=%d "
+		"link=0x%llx ceiling=0x%llx\n",
+		static_cast<unsigned long long>(base),
+		static_cast<unsigned long long>(base + reservation),
+		aligned ? 1 : 0, above_link ? 1 : 0,
+		static_cast<unsigned long long>(DARWIN_UML_NATIVE_LINK_ADDRESS),
+		static_cast<unsigned long long>(DARWIN_UML_NATIVE_ADDRESS_CEILING));
+	if (!aligned || !above_link) {
+		errno = 0;
+		const int unmap_result = munmap(reserved, reservation);
+		const int unmap_errno = errno;
+		std::fprintf(stderr,
+			"UML_NATIVE_LAYOUT_DIAG stage=mmap-reject "
+			"reason=%s unmap_result=%d errno=%d\n",
+			!aligned ? "guest-page-misaligned" : "below-link-address",
+			unmap_result, unmap_errno);
 		return {};
 	}
 	return reserved_layout(base, length);
