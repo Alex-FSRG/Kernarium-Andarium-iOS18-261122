@@ -117,6 +117,10 @@ bool hasExtension(const char* extensions, std::string_view name) noexcept
     return false;
 }
 
+// Forward declaration: softwareDevice() installs the callback before the
+// definition below, so declare it before its first use.
+void installEglDebugCallback(const char* clientExtensions) noexcept;
+
 // The device this provider renders on, named explicitly so that its display is
 // its own. EGL keeps one display per platform, native display and attribute
 // list, and does not count eglInitialize calls on it: any other client in the
