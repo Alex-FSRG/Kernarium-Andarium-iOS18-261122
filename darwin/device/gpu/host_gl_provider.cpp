@@ -138,6 +138,7 @@ EGLDeviceEXT softwareDevice()
         (hasEnumeration ? "yes" : "no") + " explicit_device=" +
         (hasExplicitDevice ? "yes" : "no") + " extensions=" +
         (clientExtensions == nullptr ? "(null)" : clientExtensions));
+    installEglDebugCallback(clientExtensions);
     if (!hasEnumeration || !hasExplicitDevice) {
         std::fprintf(
             stderr,
@@ -178,6 +179,102 @@ EGLDeviceEXT softwareDevice()
     writeGpuDiagnostic("egl-software-device", "no EGL_MESA_device_software device found");
     std::fprintf(stderr, "%s EGL has no software device\n", kProviderName);
     return EGL_NO_DEVICE_EXT;
+}
+
+// EGL_KHR_debug is a client extension, so its callback can be installed
+// before eglInitialize. Mesa's stderr diagnostics are not necessarily part of
+// the app's bug-report stream; mirror the structured EGL messages into the
+// existing GPU probe file instead.
+using EglDebugCallback = EGLint (*)(
+    EGLenum error,
+    const char* command,
+    EGLint messageType,
+    void* threadLabel,
+    void* objectLabel,
+    const char* message);
+using EglDebugMessageControl = EGLint (*)(
+    EglDebugCallback callback,
+    const EGLAttrib* attributes);
+
+constexpr EGLint kEglDebugMessageCritical = 0x33B9;
+constexpr EGLint kEglDebugMessageError = 0x33BA;
+constexpr EGLint kEglDebugMessageWarn = 0x33BB;
+constexpr EGLint kEglDebugMessageInfo = 0x33BC;
+constexpr EGLint kEglDebugMessageDebug = 0x33BD;
+
+EGLint EGLAPIENTRY captureEglDebugMessage(
+    EGLenum error,
+    const char* command,
+    EGLint messageType,
+    void*,
+    void*,
+    const char* message) noexcept
+{
+    try {
+        const char* type = "unknown";
+        switch (messageType) {
+        case kEglDebugMessageCritical: type = "critical"; break;
+        case kEglDebugMessageError: type = "error"; break;
+        case kEglDebugMessageWarn: type = "warning"; break;
+        case kEglDebugMessageInfo: type = "info"; break;
+        case kEglDebugMessageDebug: type = "debug"; break;
+        default: break;
+        }
+        std::string detail = "type=";
+        detail += type;
+        detail += " egl_error=0x";
+        constexpr char digits[] = "0123456789abcdef";
+        for (int shift = 12; shift >= 0; shift -= 4)
+            detail.push_back(digits[(error >> shift) & 0xfU]);
+        detail += " command=";
+        detail += command == nullptr ? "(null)" : command;
+        detail += " message=";
+        detail += message == nullptr ? "(null)" : message;
+        writeGpuDiagnostic("egl-khr-debug", detail);
+    } catch (...) {
+        // A debug callback must never escape into Mesa or alter EGL behavior.
+    }
+    return 1;
+}
+
+void installEglDebugCallback(const char* clientExtensions) noexcept
+{
+    if (!hasExtension(clientExtensions, "EGL_KHR_debug")) {
+        writeGpuDiagnostic("egl-khr-debug", "extension unavailable");
+        return;
+    }
+    const auto control = reinterpret_cast<EglDebugMessageControl>(
+        eglGetProcAddress("eglDebugMessageControlKHR"));
+    if (control == nullptr) {
+        writeGpuDiagnostic(
+            "egl-khr-debug", "extension advertised but entry point unavailable");
+        return;
+    }
+    const EGLAttrib attributes[] {
+        kEglDebugMessageCritical, EGL_TRUE,
+        kEglDebugMessageError, EGL_TRUE,
+        kEglDebugMessageWarn, EGL_TRUE,
+        kEglDebugMessageInfo, EGL_TRUE,
+        kEglDebugMessageDebug, EGL_TRUE,
+        EGL_NONE,
+    };
+    const EGLint result = control(captureEglDebugMessage, attributes);
+    writeGpuDiagnostic(
+        "egl-khr-debug",
+        "callback registration result=" + std::to_string(result));
+}
+
+std::string eglDisplayStrings(EGLDisplay display)
+{
+    const auto value = [display](EGLint name) {
+        const char* text = eglQueryString(display, name);
+        return text == nullptr ? std::string("(null)") : std::string(text);
+    };
+    std::string result = "vendor=" + value(EGL_VENDOR);
+    result += " version=" + value(EGL_VERSION);
+    result += " client_apis=" + value(EGL_CLIENT_APIS);
+    result += " extensions=" + value(EGL_EXTENSIONS);
+    return result;
 }
 
 std::string glString(GLenum name)
@@ -374,6 +471,9 @@ void* HostGlProvider::display() noexcept
         if (eglInitialize(eglDisplay, &major, &minor) != EGL_TRUE) {
             const EGLint explicitError = eglGetError();
             writeGpuDiagnostic(
+                "egl-explicit-device-display-info",
+                eglDisplayStrings(eglDisplay));
+            writeGpuDiagnostic(
                 "egl-explicit-device-init",
                 "failed error=0x" + [] (unsigned int value) {
                     constexpr char digits[] = "0123456789abcdef";
@@ -417,6 +517,9 @@ void* HostGlProvider::display() noexcept
                     (void)eglTerminate(defaultDisplay);
                 } else {
                     const EGLint fallbackError = eglGetError();
+                    writeGpuDiagnostic(
+                        "egl-default-surfaceless-display-info",
+                        eglDisplayStrings(defaultDisplay));
                     writeGpuDiagnostic(
                         "egl-default-surfaceless-probe",
                         "initialize failed error=0x" + [] (unsigned int value) {
