@@ -117,10 +117,6 @@ bool hasExtension(const char* extensions, std::string_view name) noexcept
     return false;
 }
 
-// Forward declaration: softwareDevice() installs the callback before the
-// definition below, so declare it before its first use.
-void installEglDebugCallback(const char* clientExtensions) noexcept;
-
 // The device this provider renders on, named explicitly so that its display is
 // its own. EGL keeps one display per platform, native display and attribute
 // list, and does not count eglInitialize calls on it: any other client in the
@@ -189,24 +185,15 @@ EGLDeviceEXT softwareDevice()
 // before eglInitialize. Mesa's stderr diagnostics are not necessarily part of
 // the app's bug-report stream; mirror the structured EGL messages into the
 // existing GPU probe file instead.
-using EglDebugCallback = EGLint (*)(
-    EGLenum error,
-    const char* command,
-    EGLint messageType,
-    void* threadLabel,
-    void* objectLabel,
-    const char* message);
-using EglDebugMessageControl = EGLint (*)(
-    EglDebugCallback callback,
-    const EGLAttrib* attributes);
+using EglDebugCallback = EGLDEBUGPROCKHR;
+using EglDebugMessageControl = PFNEGLDEBUGMESSAGECONTROLKHRPROC;
 
 constexpr EGLint kEglDebugMessageCritical = 0x33B9;
 constexpr EGLint kEglDebugMessageError = 0x33BA;
 constexpr EGLint kEglDebugMessageWarn = 0x33BB;
 constexpr EGLint kEglDebugMessageInfo = 0x33BC;
-constexpr EGLint kEglDebugMessageDebug = 0x33BD;
 
-EGLint EGLAPIENTRY captureEglDebugMessage(
+void EGLAPIENTRY captureEglDebugMessage(
     EGLenum error,
     const char* command,
     EGLint messageType,
@@ -221,7 +208,6 @@ EGLint EGLAPIENTRY captureEglDebugMessage(
         case kEglDebugMessageError: type = "error"; break;
         case kEglDebugMessageWarn: type = "warning"; break;
         case kEglDebugMessageInfo: type = "info"; break;
-        case kEglDebugMessageDebug: type = "debug"; break;
         default: break;
         }
         std::string detail = "type=";
@@ -238,7 +224,6 @@ EGLint EGLAPIENTRY captureEglDebugMessage(
     } catch (...) {
         // A debug callback must never escape into Mesa or alter EGL behavior.
     }
-    return 1;
 }
 
 void installEglDebugCallback(const char* clientExtensions) noexcept
@@ -259,7 +244,6 @@ void installEglDebugCallback(const char* clientExtensions) noexcept
         kEglDebugMessageError, EGL_TRUE,
         kEglDebugMessageWarn, EGL_TRUE,
         kEglDebugMessageInfo, EGL_TRUE,
-        kEglDebugMessageDebug, EGL_TRUE,
         EGL_NONE,
     };
     const EGLint result = control(captureEglDebugMessage, attributes);
