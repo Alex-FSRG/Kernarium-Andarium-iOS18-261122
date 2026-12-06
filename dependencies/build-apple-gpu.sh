@@ -4,13 +4,9 @@
 # Build the Apple GPU product -- Mesa (Zink on KosmicKrisp), libepoxy and
 # virglrenderer -- from sources authenticated by dependencies/prepare.sh.
 #
-# The ios-simulator platform is the product's software variant: the iOS
-# Simulator has no Metal 4 device, so KosmicKrisp cannot run there. It builds
-# the same pinned Mesa, libepoxy and virglrenderer as CPU rasterizers
-# (MESA_SOFTWARE_DRIVERS) with no Vulkan driver and no Venus. llvmpipe, the
-# fast one, JITs through LLVM, which dependencies/build-apple-gpu-llvm.sh
-# builds from its authenticated source archive and Mesa links statically; the
-# macOS and iOS device builds neither build nor link it.
+# The ios-device-software and ios-simulator platforms are software variants.
+# The device profile builds softpipe only, avoiding Mesa's LLVM JIT on iOS;
+# the Simulator also builds llvmpipe from the authenticated LLVM archive.
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -39,7 +35,7 @@ usage()
 		"Usage: dependencies/build-apple-gpu.sh [options]" \
 		"" \
 		"Options:" \
-		"  --platform NAME      macos (default), ios or ios-simulator" \
+		"  --platform NAME      macos, ios, ios-device-software or ios-simulator" \
 		"  --source-root PATH   Verified dependency source trees" \
 		"  --prefix PATH        Output prefix" \
 		"  --work-root PATH     Build parent directory" \
@@ -110,9 +106,10 @@ IOS_DEPLOYMENT_TARGET=${UML_IOS_DEPLOYMENT_TARGET:-18.0}
 MACOS_DEPLOYMENT_TARGET=${UML_MACOS_DEPLOYMENT_TARGET:-15.0}
 DEPLOYMENT_TARGET=$MACOS_DEPLOYMENT_TARGET
 
-# The software variant has no Vulkan driver, no Venus protocol and no render
-# server; the other platforms render on KosmicKrisp.
+# Software profiles have no Vulkan driver, Venus protocol or render server;
+# hardware profiles render on KosmicKrisp.
 SOFTWARE=0
+LLVM_SOFTWARE=0
 MESA_SOFTWARE_DRIVERS=
 case "$PLATFORM" in
 macos)
@@ -135,6 +132,18 @@ ios)
 	MINIMUM_OS_KEY=MinimumOSVersion
 	PREFIX_PLATFORM=ios-device-arm64
 	;;
+ios-device-software)
+	SDK_NAME=iphoneos
+	DEPLOYMENT_TARGET=$IOS_DEPLOYMENT_TARGET
+	TARGET=arm64-apple-ios$IOS_DEPLOYMENT_TARGET
+	EPOXY_SYSTEM=ios
+	SUBSYSTEM=ios
+	CONTRACT_NAME=ios-device-gpu-software-arm64.tsv
+	MINIMUM_OS_KEY=MinimumOSVersion
+	PREFIX_PLATFORM=ios-device-software-arm64
+	SOFTWARE=1
+	MESA_SOFTWARE_DRIVERS=softpipe
+	;;
 ios-simulator)
 	SDK_NAME=iphonesimulator
 	DEPLOYMENT_TARGET=$IOS_DEPLOYMENT_TARGET
@@ -145,17 +154,20 @@ ios-simulator)
 	MINIMUM_OS_KEY=MinimumOSVersion
 	PREFIX_PLATFORM=ios-simulator-arm64
 	SOFTWARE=1
+	LLVM_SOFTWARE=1
 	# The Gallium drivers the Simulator's host GL provider renders with: Mesa
 	# prefers llvmpipe, and GALLIUM_DRIVER=softpipe selects the interpreter
 	# that needs no JIT. The list is also the contract's gl_provider.
 	MESA_SOFTWARE_DRIVERS=llvmpipe,softpipe
 	;;
-*) fail "platform must be macos, ios or ios-simulator" ;;
+*) fail "platform must be macos, ios, ios-device-software or ios-simulator" ;;
 esac
 
 # An iOS prefix is cross compiled: its binaries cannot run on the build
 # machine, so Mesa's helper tools are built separately for macOS and the
-# sysroot is carried by meson machine files rather than by SDKROOT.
+# sysroot is carried by meson machine files rather than by SDKROOT. Both
+# iPhoneOS profiles use the same SDK and Mach-O platform; only their GPU
+# dependency contract differs.
 if [ "$PLATFORM" = macos ]; then
 	CROSS_BUILD=0
 else
@@ -209,7 +221,7 @@ fi
 "$ROOT_DIR/dependencies/prepare.sh" --product "$PRODUCT" \
 	--root "$SOURCE_ROOT" --verify
 LLVM_ARCHIVE=
-if [ "$SOFTWARE" -eq 1 ]; then
+if [ "$LLVM_SOFTWARE" -eq 1 ]; then
 	"$ROOT_DIR/dependencies/prepare.sh" --archive-manifest \
 		"$LLVM_ARCHIVE_MANIFEST" --cache "$CACHE_ROOT" --verify
 	CACHE_ROOT=$(CDPATH= cd -- "$CACHE_ROOT" && pwd -P)
@@ -243,7 +255,7 @@ find_tool PLUTIL plutil
 find_tool PYTHON "${UML_MESA_PYTHON:-python3}"
 find_tool NINJA ninja
 "$PYTHON" -c 'import mako, packaging, yaml' >/dev/null 2>&1 ||
-	fail "KosmicKrisp requires Python modules mako, packaging, and yaml"
+	fail "Mesa build requires Python modules mako, packaging, and yaml"
 find_tool BISON bison
 find_tool FLEX flex
 
@@ -580,22 +592,27 @@ if [ "$SOFTWARE" -eq 0 ]; then
 	MESA_GL_DRIVER_ARGS="-Dgallium-drivers=zink -Dzink-vulkan-library-file=$STAGE/Frameworks/KosmicKrisp.framework/KosmicKrisp"
 	MESA_LLVM_ARGS="-Dllvm=disabled"
 else
-	LLVM_PREFIX="$TEMP_ROOT/llvm"
-	"$ROOT_DIR/dependencies/build-apple-gpu-llvm.sh" \
-		--archive "$LLVM_ARCHIVE" --prefix "$LLVM_PREFIX" \
-		--work-root "$TEMP_ROOT/llvm-work" --jobs "$JOBS"
-	# The cross file names the llvm-config that describes the Simulator
-	# libraries; the helper installed the one built for this machine.
-	awk -v llvm_config="$LLVM_PREFIX/bin/llvm-config" '
-		BEGIN { quote = sprintf("%c", 39) }
-		{ print }
-		/^python = / {
-			print "llvm-config = [" quote llvm_config quote "]"
-		}
-	' "$VIRGL_CROSS" > "$VIRGL_CROSS.llvm"
-	mv -- "$VIRGL_CROSS.llvm" "$VIRGL_CROSS"
+	if [ "$LLVM_SOFTWARE" -eq 1 ]; then
+		LLVM_PREFIX="$TEMP_ROOT/llvm"
+		"$ROOT_DIR/dependencies/build-apple-gpu-llvm.sh" \
+			--archive "$LLVM_ARCHIVE" --prefix "$LLVM_PREFIX" \
+			--work-root "$TEMP_ROOT/llvm-work" --jobs "$JOBS"
+		# The cross file names the llvm-config that describes the Simulator
+		# libraries; the helper installed the one built for this machine.
+		awk -v llvm_config="$LLVM_PREFIX/bin/llvm-config" '
+			BEGIN { quote = sprintf("%c", 39) }
+			{ print }
+			/^python = / {
+				print "llvm-config = [" quote llvm_config quote "]"
+			}
+		' "$VIRGL_CROSS" > "$VIRGL_CROSS.llvm"
+		mv -- "$VIRGL_CROSS.llvm" "$VIRGL_CROSS"
+		MESA_LLVM_ARGS="-Dllvm=enabled -Dshared-llvm=disabled -Ddraw-use-llvm=true"
+	else
+		# softpipe is an interpreter and has no LLVM/JIT dependency.
+		MESA_LLVM_ARGS="-Dllvm=disabled"
+	fi
 	MESA_GL_DRIVER_ARGS="-Dgallium-drivers=$MESA_SOFTWARE_DRIVERS"
-	MESA_LLVM_ARGS="-Dllvm=enabled -Dshared-llvm=disabled -Ddraw-use-llvm=true"
 fi
 MESA_GL_BUILD="$BUILDS/Mesa-gl"
 # Mesa compiles the directories of its driver configuration (DATADIR and
@@ -778,7 +795,7 @@ BUILD_TIMESTAMP=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 } > "$STAGE/share/uml-dependencies/build-receipt.tsv"
 cp "$PLATFORM_CONTRACT" \
 	"$STAGE/share/uml-dependencies/$CONTRACT_NAME"
-if [ "$SOFTWARE" -eq 1 ]; then
+if [ "$LLVM_SOFTWARE" -eq 1 ]; then
 	# The JIT's source identity: the prefix carries no LLVM file, only code
 	# built from this archive.
 	cp "$LLVM_ARCHIVE_MANIFEST" \

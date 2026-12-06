@@ -39,6 +39,7 @@ file(READ "${REPLY_ROOT}/${CACHE_FILE}" CACHE_JSON)
 # A tree that names no platform is held to the iOS rules.
 set(APPLE_PLATFORM "unset")
 set(GPU_SOFTWARE_RENDERER_CACHE "")
+set(GPU_SOFTWARE_DRIVER_SOFTPIPE_CACHE "")
 string(JSON CACHE_ENTRY_COUNT LENGTH "${CACHE_JSON}" entries)
 foreach(INDEX RANGE 0 ${CACHE_ENTRY_COUNT})
     if(INDEX EQUAL CACHE_ENTRY_COUNT)
@@ -49,6 +50,9 @@ foreach(INDEX RANGE 0 ${CACHE_ENTRY_COUNT})
         string(JSON APPLE_PLATFORM GET "${CACHE_JSON}" entries ${INDEX} value)
     elseif(CACHE_ENTRY_NAME STREQUAL "UML_GPU_SOFTWARE_RENDERER")
         string(JSON GPU_SOFTWARE_RENDERER_CACHE
+            GET "${CACHE_JSON}" entries ${INDEX} value)
+    elseif(CACHE_ENTRY_NAME STREQUAL "UML_GPU_SOFTWARE_DRIVER_SOFTPIPE")
+        string(JSON GPU_SOFTWARE_DRIVER_SOFTPIPE_CACHE
             GET "${CACHE_JSON}" entries ${INDEX} value)
     endif()
 endforeach()
@@ -353,24 +357,42 @@ function(uml_audit_macos_only_x86_jit TARGET_NAME TARGET_JSON)
     endforeach()
 endfunction()
 
-# The software GPU renderer is the iOS Simulator's alone: the Simulator has no
-# Metal 4 device for KosmicKrisp, so its product renders on the CPU, and no
-# other product may fall back to that. Outside an ios-simulator configuration
-# the build may not select it (UML_GPU_SOFTWARE_RENDERER), no target may compile
-# with it, and no target may link a library of a software GPU prefix, which is
-# the prefix that carries the Simulator's platform contract.
-set(GPU_SOFTWARE_RENDERER_CONTRACT
-    "share/uml-dependencies/ios-simulator-gpu-software-arm64.tsv")
-if(NOT APPLE_PLATFORM STREQUAL "ios-simulator" AND
-   GPU_SOFTWARE_RENDERER_CACHE)
+# Software rendering is the Simulator default and an explicit device-only
+# experiment. A target may link a software prefix only when the configured
+# platform and renderer selection agree with that prefix's provenance.
+set(GPU_SOFTWARE_RENDERER_CONTRACTS
+    "share/uml-dependencies/ios-simulator-gpu-software-arm64.tsv"
+    "share/uml-dependencies/ios-device-gpu-software-arm64.tsv")
+if(GPU_SOFTWARE_RENDERER_CACHE AND
+   NOT APPLE_PLATFORM STREQUAL "ios-simulator" AND
+   NOT APPLE_PLATFORM STREQUAL "ios")
     message(FATAL_ERROR
-        "Simulator-only software GPU renderer in a "
-        "UML_APPLE_PLATFORM=${APPLE_PLATFORM} configuration: cache "
-        "UML_GPU_SOFTWARE_RENDERER is ${GPU_SOFTWARE_RENDERER_CACHE}")
+        "Software GPU renderer is unsupported for "
+        "UML_APPLE_PLATFORM=${APPLE_PLATFORM}")
 endif()
-function(uml_audit_simulator_only_software_renderer TARGET_NAME TARGET_JSON)
+if(APPLE_PLATFORM STREQUAL "ios-simulator" OR GPU_SOFTWARE_RENDERER_CACHE)
+    set(GPU_SOFTWARE_RENDERER_EXPECTED 1)
+else()
+    set(GPU_SOFTWARE_RENDERER_EXPECTED 0)
+endif()
+if(APPLE_PLATFORM STREQUAL "ios" AND GPU_SOFTWARE_RENDERER_CACHE)
+    set(GPU_SOFTWARE_DRIVER_SOFTPIPE_EXPECTED 1)
+else()
+    set(GPU_SOFTWARE_DRIVER_SOFTPIPE_EXPECTED 0)
+endif()
+if(GPU_SOFTWARE_DRIVER_SOFTPIPE_CACHE)
+    set(GPU_SOFTWARE_DRIVER_SOFTPIPE_ACTUAL 1)
+else()
+    set(GPU_SOFTWARE_DRIVER_SOFTPIPE_ACTUAL 0)
+endif()
+if(NOT GPU_SOFTWARE_DRIVER_SOFTPIPE_ACTUAL EQUAL
+       GPU_SOFTWARE_DRIVER_SOFTPIPE_EXPECTED)
+    message(FATAL_ERROR
+        "Software Gallium driver does not match the platform profile")
+endif()
+function(uml_audit_software_renderer_profile TARGET_NAME TARGET_JSON)
     set(PREFIX
-        "Simulator-only software GPU renderer in a UML_APPLE_PLATFORM=${APPLE_PLATFORM} configuration:")
+        "Software GPU renderer profile mismatch in a UML_APPLE_PLATFORM=${APPLE_PLATFORM} configuration:")
     string(JSON GROUP_COUNT ERROR_VARIABLE GROUP_ERROR
         LENGTH "${TARGET_JSON}" compileGroups)
     if(GROUP_ERROR)
@@ -395,7 +417,21 @@ function(uml_audit_simulator_only_software_renderer TARGET_NAME TARGET_JSON)
             # or 1.
             if(DEFINE MATCHES "^UML_GPU_SOFTWARE_RENDERER(=(.*))?$")
                 set(DEFINE_VALUE "${CMAKE_MATCH_2}")
-                if(NOT DEFINE_VALUE STREQUAL "0")
+                if(DEFINE_VALUE STREQUAL "")
+                    set(DEFINE_VALUE 1)
+                endif()
+                if(NOT DEFINE_VALUE STREQUAL "${GPU_SOFTWARE_RENDERER_EXPECTED}")
+                    message(FATAL_ERROR
+                        "${PREFIX} ${TARGET_NAME} compiles with ${DEFINE}")
+                endif()
+            endif()
+            if(DEFINE MATCHES "^UML_GPU_SOFTWARE_DRIVER_SOFTPIPE(=(.*))?$")
+                set(DEFINE_VALUE "${CMAKE_MATCH_2}")
+                if(DEFINE_VALUE STREQUAL "")
+                    set(DEFINE_VALUE 1)
+                endif()
+                if(NOT DEFINE_VALUE STREQUAL
+                   "${GPU_SOFTWARE_DRIVER_SOFTPIPE_EXPECTED}")
                     message(FATAL_ERROR
                         "${PREFIX} ${TARGET_NAME} compiles with ${DEFINE}")
                 endif()
@@ -418,10 +454,23 @@ function(uml_audit_simulator_only_software_renderer TARGET_NAME TARGET_JSON)
         if(FRAGMENT MATCHES
            "^(.+)/(lib/[^/]+|Frameworks/[^/]+\\.framework/[^/]+)$")
             set(FRAGMENT_PREFIX "${CMAKE_MATCH_1}")
-            if(EXISTS "${FRAGMENT_PREFIX}/${GPU_SOFTWARE_RENDERER_CONTRACT}")
-                message(FATAL_ERROR
-                    "${PREFIX} ${TARGET_NAME} links ${FRAGMENT}")
-            endif()
+            foreach(SOFTWARE_CONTRACT IN LISTS GPU_SOFTWARE_RENDERER_CONTRACTS)
+                if(EXISTS "${FRAGMENT_PREFIX}/${SOFTWARE_CONTRACT}")
+                    if(NOT GPU_SOFTWARE_RENDERER_EXPECTED)
+                        message(FATAL_ERROR
+                            "${PREFIX} ${TARGET_NAME} links ${FRAGMENT}")
+                    endif()
+                    if(APPLE_PLATFORM STREQUAL "ios-simulator" AND
+                       SOFTWARE_CONTRACT MATCHES "ios-device-gpu-software")
+                        message(FATAL_ERROR
+                            "${PREFIX} ${TARGET_NAME} links a device software GPU prefix")
+                    elseif(APPLE_PLATFORM STREQUAL "ios" AND
+                           SOFTWARE_CONTRACT MATCHES "ios-simulator")
+                        message(FATAL_ERROR
+                            "${PREFIX} ${TARGET_NAME} links a Simulator software GPU prefix")
+                    endif()
+                endif()
+            endforeach()
         endif()
     endforeach()
 endfunction()
@@ -436,11 +485,9 @@ foreach(INDEX RANGE 0 ${TARGET_COUNT})
         list(GET TARGET_NAMES ${INDEX} AUDITED_TARGET_NAME)
         uml_audit_macos_only_x86_jit("${AUDITED_TARGET_NAME}" "${TARGET_JSON}")
     endif()
-    if(NOT APPLE_PLATFORM STREQUAL "ios-simulator")
-        list(GET TARGET_NAMES ${INDEX} AUDITED_TARGET_NAME)
-        uml_audit_simulator_only_software_renderer(
-            "${AUDITED_TARGET_NAME}" "${TARGET_JSON}")
-    endif()
+    list(GET TARGET_NAMES ${INDEX} AUDITED_TARGET_NAME)
+    uml_audit_software_renderer_profile(
+        "${AUDITED_TARGET_NAME}" "${TARGET_JSON}")
     string(JSON DEPENDENCY_COUNT ERROR_VARIABLE DEPENDENCY_ERROR
         LENGTH "${TARGET_JSON}" dependencies)
     if(NOT DEPENDENCY_ERROR)

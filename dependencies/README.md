@@ -19,7 +19,7 @@ script below; per-platform contracts are under [`platforms/`](platforms).
 | Product | Builder |
 | --- | --- |
 | `macos` | `build.sh` |
-| `apple-gpu-vulkan-experiment` | `build-apple-gpu.sh --platform macos\|ios\|ios-simulator` |
+| `apple-gpu-vulkan-experiment` | `build-apple-gpu.sh --platform macos\|ios\|ios-device-software\|ios-simulator` |
 | `ios-network` | `build-ios-network.sh --platform ios\|ios-simulator` |
 | `ios-storage` | `build-ios-storage.sh` |
 | `ios-compression` | `build-ios-zstd.sh` |
@@ -30,13 +30,14 @@ script below; per-platform contracts are under [`platforms/`](platforms).
 - `macos`: non-graphics static host libraries at
   `.build/dependencies/macos-arm64-27`. It also carries FEXCore for the
   macOS-only x86-64 JIT (no iOS product names it) and libslirp.
-- `apple-gpu-vulkan-experiment`: the macOS and iOS device builds, where Mesa
-  supplies the KosmicKrisp Vulkan driver and the Zink Gallium OpenGL driver on
-  top of virglrenderer, libepoxy and the Venus protocol; and the iOS Simulator
-  build, a software variant with no Vulkan, Venus or KosmicKrisp whose Mesa
-  renders on the CPU (see
-  [`../docs/graphics.md`](../docs/graphics.md#ios-simulator-software-renderer)).
-  A prefix's `gl_provider` contract field names the one host GL provider it
+- `apple-gpu-vulkan-experiment`: the macOS and normal iOS device builds, where
+  Mesa supplies the KosmicKrisp Vulkan driver and the Zink Gallium OpenGL
+  driver on top of virglrenderer, libepoxy and the Venus protocol; the iOS
+  Simulator build, a software variant with no Vulkan, Venus or KosmicKrisp;
+  and the experimental iOS-device software build for Andarium, which carries
+  only softpipe and no LLVM JIT, Vulkan, Venus or KosmicKrisp (see
+  [`../docs/graphics.md`](../docs/graphics.md#ios-device-software-renderer-andarium-experiment)).
+  A prefix's `gl_provider` contract field names the host GL provider it
   carries. New prefixes carry matching dSYMs under `dSYMs/`; iOS framework
   packaging requires them, so rebuild an older prefix without symbols before
   archiving an application.
@@ -127,12 +128,17 @@ with.
 ## Apple GPU prefix
 
 `apple-gpu-vulkan-experiment` is built for macOS and the iOS device from one
-source matrix and one set of patches; `--platform ios-simulator` selects the
-software variant. The format-4 platform contract sets
-`gl_provider=zink-kosmickrisp` and `vk_provider=venus-kosmickrisp`. Prefix and
-runtime verification require exactly that provider set and reject a second
-Vulkan provider, an ambient loader, a `dlopen` or `dlsym` import in the
-renderer or KosmicKrisp, or a duplicate framework copy. Venus codecs are
+source matrix and one set of patches. `--platform ios-simulator` selects the
+Simulator software variant; `--platform ios-device-software` selects the
+Andarium device experiment, which builds softpipe only and does not use
+LLVM's executable JIT. The hardware platform contracts set
+`gl_provider=zink-kosmickrisp` and `vk_provider=venus-kosmickrisp`. The
+software contracts set
+`vk_provider=none`; the device experiment's `gl_provider` is `softpipe`, while
+the Simulator carries `llvmpipe,softpipe`. Prefix and runtime verification
+require each platform's exact provider set and reject a second Vulkan provider,
+an ambient loader, a `dlopen` or `dlsym` import in the hardware renderer or
+KosmicKrisp, or a duplicate framework copy. Venus codecs are
 generated from the authenticated SDK registry at build time and are never
 installed payload.
 

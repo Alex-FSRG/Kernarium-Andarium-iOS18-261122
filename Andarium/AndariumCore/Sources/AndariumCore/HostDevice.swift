@@ -13,8 +13,9 @@ public struct HostDevice: Equatable, Sendable {
     public var processorCount: Int
     public var memory: MemoryPolicy
     public var freeStorageBytes: UInt64
-    /// Whether the device's GPU can draw the guest. The guest's graphics need
-    /// Metal 4, which the A14 and later chips (and the M1 and later) have.
+    /// Whether the selected host renderer can draw the guest. The hardware
+    /// profile needs Metal 4; the experimental software profile rasterizes on
+    /// the CPU and still presents through Metal.
     public var runsGuestGraphics: Bool
     /// Whether the device can have a mouse or trackpad whose pointer iOS shows
     /// the application: an iPad or a Mac, not an iPhone.

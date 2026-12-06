@@ -6,11 +6,12 @@ function(uml_configure_gpu_component target)
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/darwin/device/vhost_user
         ${PROJECT_SOURCE_DIR}/kernel/common/gpu)
-    # Whether the host GL provider is a CPU rasterizer without Vulkan: the
-    # iOS Simulator's. The product's prefix decides it, so every component of
-    # one configuration, test variants included, agrees.
+    # Whether the host GL provider is a CPU rasterizer without Vulkan, and
+    # whether its selected Gallium driver is the softpipe interpreter. The
+    # verified product prefix decides both, so every component agrees.
     target_compile_definitions(${target} PRIVATE
-        UML_GPU_SOFTWARE_RENDERER=$<BOOL:${UML_GPU_SOFTWARE_RENDERER}>)
+        UML_GPU_SOFTWARE_RENDERER=$<BOOL:${UML_GPU_SOFTWARE_RENDERER}>
+        UML_GPU_SOFTWARE_DRIVER_SOFTPIPE=$<BOOL:${UML_GPU_SOFTWARE_DRIVER_SOFTPIPE}>)
 endfunction()
 
 # Keep the renderer, display, protocol device, transport, and in-process

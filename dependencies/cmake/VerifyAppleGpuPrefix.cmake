@@ -20,10 +20,13 @@ elseif(PLATFORM STREQUAL "ios")
     set(_platform_contract ios-device-gpu-vulkan-arm64.tsv)
     set(_mach_platform 2)
     set(_minimum_os_key MinimumOSVersion)
+elseif(PLATFORM STREQUAL "ios-device-software")
+    # Device-targeted CPU rasterizer: iphoneos SDK, Mach-O platform 2.
+    set(_platform_contract ios-device-gpu-software-arm64.tsv)
+    set(_mach_platform 2)
+    set(_minimum_os_key MinimumOSVersion)
 elseif(PLATFORM STREQUAL "ios-simulator")
-    # KosmicKrisp is a Metal 4 driver and the iOS Simulator exposes no Metal 4
-    # device, so the Simulator prefix is the software variant: Mesa's llvmpipe
-    # and softpipe rasterizers on the CPU, with no Vulkan driver and no Venus.
+    # The Simulator prefix is also software-rendered, without Vulkan or Venus.
     set(_platform_contract ios-simulator-gpu-software-arm64.tsv)
     set(_mach_platform 7)
     set(_minimum_os_key MinimumOSVersion)
@@ -31,10 +34,16 @@ else()
     message(FATAL_ERROR "Unsupported Apple GPU platform: ${PLATFORM}")
 endif()
 set(_deployment_target 18.0)
-if(PLATFORM STREQUAL "ios-simulator")
+if(PLATFORM STREQUAL "ios-simulator" OR
+   PLATFORM STREQUAL "ios-device-software")
     set(_software TRUE)
 else()
     set(_software FALSE)
+endif()
+if(PLATFORM STREQUAL "ios-simulator")
+    set(_software_llvm TRUE)
+else()
+    set(_software_llvm FALSE)
 endif()
 
 if(NOT IS_DIRECTORY "${PREFIX}" OR IS_SYMLINK "${PREFIX}")
@@ -57,7 +66,7 @@ uml_verify_provenance_copy(
     LABEL "Apple GPU"
     SOURCE "${SOURCE_ROOT}/dependencies/platforms/${_platform_contract}"
     INSTALLED "${PREFIX}/share/uml-dependencies/${_platform_contract}")
-if(_software)
+if(_software_llvm)
     # llvmpipe is built against the LLVM release this archive manifest pins.
     uml_verify_provenance_copy(
         LABEL "Apple GPU LLVM"
@@ -183,7 +192,7 @@ file(GLOB_RECURSE _installed_provenance LIST_DIRECTORIES false
 list(SORT _installed_provenance)
 set(_expected_provenance
     manifest.tsv "${_platform_contract}" source-trees.tsv build-receipt.tsv)
-if(_software)
+if(_software_llvm)
     list(APPEND _expected_provenance llvm-archives.tsv)
 endif()
 list(SORT _expected_provenance)
@@ -443,10 +452,9 @@ foreach(_framework IN LISTS _gl_frameworks)
             "${_framework}.framework contains a forbidden provider symbol")
     endif()
     if(_framework STREQUAL "MesaGallium")
-        # The software rasterizers, and the LLVM that llvmpipe JITs through,
-        # are the Simulator's alone: a Zink build has no software Gallium
-        # screen to fall back to and carries no LLVM, and the Simulator has
-        # nothing else to render with.
+        # Software Gallium screens belong only to software profiles. The
+        # Simulator may carry LLVM for llvmpipe; the device experiment is
+        # softpipe-only and must carry no LLVM/JIT symbols.
         execute_process(COMMAND "${_tool_nm}" -a "${_binary}"
             RESULT_VARIABLE _all_status OUTPUT_VARIABLE _all_symbols)
         if(NOT _all_status EQUAL 0)
@@ -472,6 +480,24 @@ foreach(_framework IN LISTS _gl_frameworks)
                         "Gallium screen")
                 endif()
             endforeach()
+            foreach(_software_driver IN ITEMS softpipe llvmpipe)
+                list(FIND _providers "${_software_driver}" _provider_index)
+                if(NOT _provider_index EQUAL -1)
+                    continue()
+                endif()
+                if(_all_symbols MATCHES
+                   "(^|\\n)[0-9a-f]+ [tT] _${_software_driver}_create_screen\\n")
+                    message(FATAL_ERROR
+                        "MesaGallium.framework carries unlisted "
+                        "${_software_driver} Gallium screen")
+                endif()
+            endforeach()
+            if(NOT _software_llvm AND
+               _all_symbols MATCHES
+               "(^|\\n)[0-9a-f]+ [a-zA-Z] _(LLVM[A-Za-z]|_ZN4llvm)")
+                message(FATAL_ERROR
+                    "MesaGallium.framework carries LLVM outside the Simulator")
+            endif()
         elseif(_all_symbols MATCHES "_(softpipe|llvmpipe)_create_screen")
             message(FATAL_ERROR
                 "MesaGallium.framework carries a software Gallium screen")

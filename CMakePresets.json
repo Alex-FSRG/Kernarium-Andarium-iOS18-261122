@@ -194,6 +194,16 @@
       }
     },
     {
+      "name": "kernarium-ios-device-android-software-gpu",
+      "displayName": "Andarium iOS device Android runtime (4 KiB, software GPU experiment)",
+      "inherits": "kernarium-ios-device-android",
+      "binaryDir": "${sourceDir}/.build/kernarium-runtime-ios-device-android-4k-software-gpu",
+      "cacheVariables": {
+        "UML_APPLE_GPU_RENDERER": "software",
+        "UML_APPLE_GPU_DEPENDENCY_PREFIX": "${sourceDir}/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-software-arm64"
+      }
+    },
+    {
       "name": "kernarium-ios-device-android-automation",
       "displayName": "Kernarium iOS device Android automation runtime (4 KiB)",
       "inherits": "kernarium-ios-device-android",
@@ -337,6 +347,11 @@
     {
       "name": "kernarium-ios-device-android",
       "configurePreset": "kernarium-ios-device-android",
+      "targets": ["KernariumRuntime", "architecture-audit"]
+    },
+    {
+      "name": "kernarium-ios-device-android-software-gpu",
+      "configurePreset": "kernarium-ios-device-android-software-gpu",
       "targets": ["KernariumRuntime", "architecture-audit"]
     },
     {

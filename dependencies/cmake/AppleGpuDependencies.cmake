@@ -2,22 +2,44 @@
 
 include_guard(GLOBAL)
 
-# The Apple GPU product renders OpenGL with Mesa's Zink Gallium driver on the
-# KosmicKrisp Vulkan driver. The iOS Simulator has no Metal 4 device for
-# KosmicKrisp, so its prefix is the software variant: Mesa's llvmpipe
-# rasterizer (and softpipe) on the CPU, no Vulkan driver and no Venus. The
-# platform alone selects it; no cache option does.
+# The default device profile renders through Zink on KosmicKrisp. An
+# experimental iOS-device profile can instead use Mesa's CPU rasterizers;
+# the Simulator always uses that software profile.
+set(UML_APPLE_GPU_RENDERER "auto" CACHE STRING
+    "Apple GPU renderer: auto, hardware or software")
+set_property(CACHE UML_APPLE_GPU_RENDERER PROPERTY STRINGS auto hardware software)
+if(NOT UML_APPLE_GPU_RENDERER MATCHES "^(auto|hardware|software)$")
+    message(FATAL_ERROR
+        "UML_APPLE_GPU_RENDERER must be auto, hardware or software")
+endif()
 set(_uml_apple_gpu_software FALSE)
+set(_uml_apple_gpu_softpipe FALSE)
+set(_uml_apple_gpu_verification_platform "${UML_APPLE_PLATFORM}")
 if(UML_APPLE_PLATFORM STREQUAL "macos")
+    if(UML_APPLE_GPU_RENDERER STREQUAL "software")
+        message(FATAL_ERROR "The macOS Apple GPU profile requires the hardware renderer")
+    endif()
     set(_uml_apple_gpu_default_prefix
         "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/macos-arm64")
 elseif(UML_APPLE_PLATFORM STREQUAL "ios")
-    set(_uml_apple_gpu_default_prefix
-        "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-arm64")
+    if(UML_APPLE_GPU_RENDERER STREQUAL "software")
+        set(_uml_apple_gpu_default_prefix
+            "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-software-arm64")
+        set(_uml_apple_gpu_software TRUE)
+        set(_uml_apple_gpu_softpipe TRUE)
+        set(_uml_apple_gpu_verification_platform ios-device-software)
+    else()
+        set(_uml_apple_gpu_default_prefix
+            "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-arm64")
+    endif()
 elseif(UML_APPLE_PLATFORM STREQUAL "ios-simulator")
+    if(UML_APPLE_GPU_RENDERER STREQUAL "hardware")
+        message(FATAL_ERROR "The iOS Simulator profile requires the software renderer")
+    endif()
     set(_uml_apple_gpu_default_prefix
         "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-simulator-arm64")
     set(_uml_apple_gpu_software TRUE)
+    set(_uml_apple_gpu_verification_platform ios-simulator)
 else()
     message(FATAL_ERROR
         "The Apple GPU product does not support ${UML_APPLE_PLATFORM}")
@@ -63,7 +85,7 @@ execute_process(
     COMMAND "${CMAKE_COMMAND}"
         -DPREFIX=${UML_APPLE_GPU_DEPENDENCY_PREFIX}
         -DSOURCE_ROOT=${PROJECT_SOURCE_DIR}
-        -DPLATFORM=${UML_APPLE_PLATFORM}
+        -DPLATFORM=${_uml_apple_gpu_verification_platform}
         -P ${CMAKE_CURRENT_LIST_DIR}/VerifyAppleGpuPrefix.cmake
     COMMAND_ERROR_IS_FATAL ANY)
 
@@ -114,7 +136,7 @@ add_custom_target(uml_apple_gpu_prefix_verify
     COMMAND "${CMAKE_COMMAND}"
         -DPREFIX=${UML_APPLE_GPU_DEPENDENCY_PREFIX}
         -DSOURCE_ROOT=${PROJECT_SOURCE_DIR}
-        -DPLATFORM=${UML_APPLE_PLATFORM}
+        -DPLATFORM=${_uml_apple_gpu_verification_platform}
         -P ${CMAKE_CURRENT_LIST_DIR}/VerifyAppleGpuPrefix.cmake
     DEPENDS ${_uml_apple_gpu_inputs}
     COMMENT "Checking the common ${UML_APPLE_PLATFORM} Apple GPU prefix"
@@ -141,4 +163,6 @@ else()
         CACHE INTERNAL "Verified KosmicKrisp runtime framework")
 endif()
 set(UML_GPU_SOFTWARE_RENDERER ${_uml_apple_gpu_software}
-    CACHE INTERNAL "The host GL provider is a CPU rasterizer without Vulkan")
+    CACHE INTERNAL "The host GL provider is a CPU rasterizer without Vulkan" FORCE)
+set(UML_GPU_SOFTWARE_DRIVER_SOFTPIPE ${_uml_apple_gpu_softpipe}
+    CACHE INTERNAL "Select softpipe rather than llvmpipe in the software provider" FORCE)

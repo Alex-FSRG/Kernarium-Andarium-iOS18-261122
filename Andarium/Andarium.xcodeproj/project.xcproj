@@ -119,7 +119,6 @@
         { "path": "../.build/kernarium-xcframeworks/KRuntime_Android_6_18_4K.xcframework", "target-membership": [ { "build-phase": "Andarium/copy/Embed Frameworks", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
         { "path": "../.build/kernarium-xcframeworks/MesaEGL.xcframework", "target-membership": [ { "build-phase": "Andarium/copy/Embed Frameworks", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
         { "path": "../.build/kernarium-xcframeworks/MesaGallium.xcframework", "target-membership": [ { "build-phase": "Andarium/copy/Embed Frameworks", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" } ] },
-        { "path": "../.build/kernarium-xcframeworks/KosmicKrisp.xcframework" },
         { "path": "../.build/kernarium-xcframeworks/LibZstd.xcframework", "target-membership": [ "Andarium/frameworks" ] },
       ],
     },
@@ -180,12 +179,6 @@
           "kind": "copy",
           "name": "Embed Frameworks",
           "bundle-base-path": "frameworks-directory",
-        }, {
-          "kind": "script",
-          "name": "Embed KosmicKrisp (device only)",
-          "run-on-every-build": true,
-          "shell": "/bin/sh",
-          "script": "\"$SRCROOT/../Kernarium/scripts/embed-device-framework.sh\" \"$SRCROOT/../.build/kernarium-xcframeworks/KosmicKrisp.xcframework\"\n",
         }, {
           "kind": "script",
           "name": "Embed UmlArm64Aot (when packaged)",

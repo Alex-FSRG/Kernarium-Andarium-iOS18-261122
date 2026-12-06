@@ -337,8 +337,8 @@ VirglRenderer::VirglRenderer()
          * fence delivery asynchronous too.
          */
 #if UML_GPU_SOFTWARE_RENDERER
-        // The Simulator renderer serves Virgl only: it has no Vulkan driver,
-        // so there is no Venus, no render server and no device-memory pool.
+        // A CPU-renderer profile serves Virgl only: it has no Vulkan driver,
+        // so there is no Venus, render server or device-memory pool.
         const int rendererFlags = 0;
         deviceMemoryPool.reset();
         virgl_renderer_set_device_memory_pool(nullptr);

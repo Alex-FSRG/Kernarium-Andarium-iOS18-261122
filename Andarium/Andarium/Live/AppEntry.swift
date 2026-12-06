@@ -506,10 +506,11 @@ struct AppEntry {
         )
     }
 
-    /// The guest is drawn with Metal 4 (the A14 and later). The Simulator
-    /// draws it with the CPU and has no Metal 4 device, so it always can.
+    /// The experimental device profile draws guest OpenGL on Mesa's CPU
+    /// rasterizer. The Simulator does too; both still present through Metal.
+    /// The hardware profile requires Metal 4 (A14 and later).
     static func drawsGuestGraphics() -> Bool {
-        #if targetEnvironment(simulator)
+        #if targetEnvironment(simulator) || ANDARIUM_CPU_RENDERER
         return true
         #else
         guard let device = MTLCreateSystemDefaultDevice() else { return false }

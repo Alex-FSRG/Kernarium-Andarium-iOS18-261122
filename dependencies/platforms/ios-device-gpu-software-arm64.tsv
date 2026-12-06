@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+field	value
+format	4
+product	apple-gpu-vulkan-experiment
+platform	ios-device-software
+architecture	arm64
+deployment_target	18.0
+linkage	static-and-framework
+payload	static-libepoxy,static-libvirglrenderer,dynamic-MesaEGL-framework,dynamic-MesaGallium-framework
+gl_provider	softpipe
+vk_provider	none
+graphics_api	OpenGL
+presentation_api	Metal
+renderer_features	core-profile,software-rasterizer,readback-scanout
+components	libepoxy,virglrenderer,mesa
+source_manifest	dependencies/manifest.tsv
+common_recipe	apple-gpu-vulkan-experiment-v5
+venus_dynamic_loading	none
+helper_process	disabled

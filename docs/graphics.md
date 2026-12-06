@@ -7,8 +7,8 @@ contracts of the stack that implements them. Mechanics live in the code, in
 
 ## Current path
 
-Every Apple product uses one Virtio-GPU rendering path on one host GL
-provider:
+Apple products use one Virtio-GPU rendering path on one host GL provider.
+The hardware profile is:
 
 ```text
 guest Mesa -> Virtio-GPU/Virgl -> vhost-user -> virglrenderer
@@ -26,11 +26,15 @@ guest Mesa -> Virtio-GPU/Virgl -> vhost-user -> virglrenderer
   `apple-gpu-vulkan-experiment` prefix. No Apple GPU product links CGL,
   OpenGL.framework, EAGL, MoltenVK, a Vulkan loader, or a second ambient
   libepoxy/virglrenderer family.
-- macOS and the iOS device build the stack from the same sources. The iOS
-  Simulator cannot run it, because KosmicKrisp requires Metal 4; it has the
-  [software renderer](#ios-simulator-software-renderer). The unmodified device
-  slice also runs on an Apple silicon Mac in Designed for iPad mode; the
-  physical-device lanes are in [`testing.md`](testing.md).
+- macOS and the normal iOS device profile build the stack from the same
+  sources. The iOS Simulator cannot run it, because KosmicKrisp requires Metal
+  4; it has the [software renderer](#ios-simulator-software-renderer). The
+  unmodified device slice also runs on an Apple silicon Mac in Designed for
+  iPad mode; the physical-device lanes are in [`testing.md`](testing.md).
+- This branch's Andarium experiment selects a separate device-targeted software
+  profile. It uses Mesa's CPU rasterization path, while
+  retaining the iPhoneOS SDK and device Mach-O platform. Kernarium remains on
+  the hardware profile.
 - Destroying a GL context returns the Metal pipelines and generated MSL it
   caused, so closing a guest application does not keep them for the life of
   the process.
@@ -128,10 +132,21 @@ guest Mesa -> Virtio-GPU/Virgl -> vhost-user -> virglrenderer
   The guest sees a Virgl GPU with OpenGL ES 3.2 and no Vulkan: the device
   offers no Venus capset, refuses a Venus context, and plans no GPU budget.
   Every flush is a readback (`renderer=software` in the log).
-- The rasterizers are a build-time property: `UML_GPU_SOFTWARE_RENDERER`
-  derives from the `ios-simulator` platform alone. The architecture audit, the
-  prefix verifier and `Kernarium/scripts/package-ios-frameworks.sh` reject the
-  software renderer in any other product.
+- The rasterizers are a build-time property: `UML_GPU_SOFTWARE_RENDERER` is
+  selected by the Simulator platform or the explicit Andarium device
+  experiment. The architecture audit, prefix verifier and
+  `Kernarium/scripts/package-ios-frameworks.sh` check that each target links
+  the matching platform contract.
+
+## iOS device software renderer (Andarium experiment)
+
+The experimental Andarium preset builds Mesa's `softpipe` interpreter only
+for the iPhoneOS SDK and device Mach-O platform, avoiding LLVM's executable
+JIT on iOS devices. It packages only MesaEGL and MesaGallium, with no Vulkan
+driver, Venus protocol or KosmicKrisp.
+The Andarium launcher permits the CPU-rendered guest on devices without Metal
+4; Metal remains the presentation API. Kernarium's device preset and
+framework packaging continue to use Zink on KosmicKrisp.
 
 ## Guest capability boundary
 
@@ -232,12 +247,12 @@ point and Retina geometry is in
 
 ## Vulkan
 
-Every GPU build advertises guest Vulkan except the iOS Simulator's [software
-renderer](#ios-simulator-software-renderer), which has no Vulkan driver. Venus
-runs over the packaged KosmicKrisp on Metal, and the guest reaches the host ring
-through the kernel's vhost-user shared-memory aperture. The device of every
-other build always offers the Venus capset, blob resources, and that aperture;
-no runtime switch withholds them.
+The normal hardware GPU profile advertises guest Vulkan. The iOS Simulator
+[software renderer](#ios-simulator-software-renderer) and the experimental
+[Andarium device software renderer](#ios-device-software-renderer-andarium-experiment)
+have no Vulkan driver and do not offer the Venus capset. In the hardware
+profile, Venus runs over the packaged KosmicKrisp on Metal, and the guest
+reaches the host ring through the kernel's vhost-user shared-memory aperture.
 
 Venus exposes KosmicKrisp's real version, extensions, features, properties,
 formats, queues, limits, and memory model, with no injected extension or forced

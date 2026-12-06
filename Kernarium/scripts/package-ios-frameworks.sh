@@ -6,13 +6,12 @@
 #
 # --sdk device (the default) and --sdk simulator select the slices; both may
 # be named, and the XCFrameworks then carry both, so Xcode picks the slice for
-# its destination. The device stack renders with Mesa Zink on KosmicKrisp,
-# which requires Metal 4. The iOS Simulator exposes no Metal 4 device, so its
-# GPU stack is Mesa's CPU rasterizer with no Vulkan driver: the Simulator
-# slices carry no KosmicKrisp, and KosmicKrisp.xcframework has a device slice
-# alone. Only the Simulator's slices may carry the software renderer; the
-# device slices are checked for it. An iOS device build also runs on an Apple
-# silicon Mac in Designed for iPad mode when no device is attached.
+# its destination. The normal device stack renders with Mesa Zink on
+# KosmicKrisp. The Simulator uses Mesa's CPU rasterizers; the experimental
+# Andarium device profile uses softpipe on the iPhoneOS SDK. Both
+# software profiles omit Vulkan, Venus and KosmicKrisp. An iOS device build
+# also runs on an Apple silicon Mac in Designed for iPad mode when no device
+# is attached.
 #
 # --automation packages the automation Linux runtimes, which boot host
 # payloads (Kernarium/README.md), in place of the release ones. The Linux
@@ -164,16 +163,27 @@ RUNTIME_ANDROID_4K="KRuntime_Android_6_18_4K"
 
 RUNTIME_TREE=kernarium-runtime-ios-device
 [ "$AUTOMATION" -eq 0 ] || RUNTIME_TREE=kernarium-runtime-ios-device-automation
-ANDROID_TREE=kernarium-runtime-ios-device-android-4k
-[ "$ANDROID_AUTOMATION" -eq 0 ] ||
+ANDROID_TREE=${KERNARIUM_ANDROID_RUNTIME_TREE:-kernarium-runtime-ios-device-android-4k}
+if [ "$ANDROID_AUTOMATION" -eq 1 ] && [ -z "${KERNARIUM_ANDROID_RUNTIME_TREE:-}" ]; then
 	ANDROID_TREE=kernarium-runtime-ios-device-android-4k-automation
+fi
 [ "$APP_STORE" -eq 0 ] ||
 	ANDROID_TREE=kernarium-runtime-ios-device-android-4k-app-store
 DEVICE_RUNTIME_4K="$ROOT_DIR/.build/$RUNTIME_TREE/Kernarium/Runtime/$RUNTIME_4K.framework"
 DEVICE_RUNTIME_ANDROID="$ROOT_DIR/.build/$ANDROID_TREE/Kernarium/Runtime/$RUNTIME_ANDROID_4K.framework"
 # KERNARIUM_DEVICE_GPU_PREFIX and KERNARIUM_SIMULATOR_GPU_PREFIX name a GPU
 # prefix other than the default one, for a build that holds its own.
-DEVICE_GPU_PREFIX=${KERNARIUM_DEVICE_GPU_PREFIX:-"$ROOT_DIR/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-arm64"}
+DEVICE_GPU_PLATFORM=${KERNARIUM_DEVICE_GPU_PLATFORM:-ios}
+case "$DEVICE_GPU_PLATFORM" in
+ios)
+	DEVICE_GPU_DEFAULT="$ROOT_DIR/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-arm64"
+	;;
+ios-device-software)
+	DEVICE_GPU_DEFAULT="$ROOT_DIR/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-software-arm64"
+	;;
+*) fail "KERNARIUM_DEVICE_GPU_PLATFORM must be ios or ios-device-software" ;;
+esac
+DEVICE_GPU_PREFIX=${KERNARIUM_DEVICE_GPU_PREFIX:-"$DEVICE_GPU_DEFAULT"}
 DEVICE_GPU="$DEVICE_GPU_PREFIX/Frameworks"
 # The Simulator's runtimes are the same presets for its SDK, and its GPU prefix
 # is the software variant.
@@ -202,17 +212,20 @@ AOT_FRAMEWORK=UmlArm64Aot
 DEVICE_AOT="$ANDROID_RUNTIME_TREE/lib/$AOT_FRAMEWORK.framework"
 SIMULATOR_AOT="$SIMULATOR_ANDROID_RUNTIME_TREE/lib/$AOT_FRAMEWORK.framework"
 
-# Mesa supplies the host GL provider as MesaEGL and MesaGallium. The device
-# stack also has the Vulkan driver they render on, KosmicKrisp; the Simulator's
-# has none.
+# Mesa supplies the host GL provider as MesaEGL and MesaGallium. Only the
+# normal device profile adds KosmicKrisp; both software profiles have no
+# Vulkan driver.
 GL_FRAMEWORKS="MesaEGL MesaGallium"
-GPU_FRAMEWORKS="$GL_FRAMEWORKS KosmicKrisp"
+GPU_FRAMEWORKS=$GL_FRAMEWORKS
+if [ "$DEVICE_GPU_PLATFORM" = ios ]; then
+	GPU_FRAMEWORKS="$GPU_FRAMEWORKS KosmicKrisp"
+fi
 
 # Packaging is an independent trust boundary: revalidate the complete source,
 # contract, provenance, binary-platform, and provider-negative policy before
 # consuming a GPU prefix.
 if has_sdk device; then
-	"$ROOT_DIR/dependencies/build-apple-gpu.sh" --platform ios \
+	"$ROOT_DIR/dependencies/build-apple-gpu.sh" --platform "$DEVICE_GPU_PLATFORM" \
 		--prefix "$DEVICE_GPU_PREFIX" --verify-only
 fi
 "$ROOT_DIR/dependencies/build-ios-storage.sh"
@@ -383,8 +396,8 @@ for framework in $GL_FRAMEWORKS; do
 		"$DEVICE_GPU_PREFIX/dSYMs/$framework.framework.dSYM" \
 		"$SIMULATOR_GPU_PREFIX/dSYMs/$framework.framework.dSYM"
 done
-# KosmicKrisp needs Metal 4, so it has a device slice alone.
-if has_sdk device; then
+# KosmicKrisp needs Metal 4, so only the hardware device profile packages it.
+if has_sdk device && [ "$DEVICE_GPU_PLATFORM" = ios ]; then
 	create_xcframework KosmicKrisp "$DEVICE_GPU/KosmicKrisp.framework" "" \
 		"$DEVICE_GPU_PREFIX/dSYMs/KosmicKrisp.framework.dSYM" ""
 fi
@@ -414,7 +427,7 @@ strip_debug_maps()
 	done
 }
 strip_debug_maps $RUNTIME_FRAMEWORKS $GL_FRAMEWORKS $AOT_FRAMEWORKS
-if has_sdk device; then
+if has_sdk device && [ "$DEVICE_GPU_PLATFORM" = ios ]; then
 	strip_debug_maps KosmicKrisp
 fi
 # A runtime's dSYM names the kernel's functions at their place in the carrier
@@ -536,18 +549,23 @@ for slice_platform in $PACKAGED_SLICES; do
 	done
 done
 # KosmicKrisp has no Simulator slice, so an SDK set holds none for it.
-if has_sdk simulator; then
+if has_sdk simulator && [ "$DEVICE_GPU_PLATFORM" = ios ]; then
 	[ ! -e "$STAGE/KosmicKrisp.xcframework/ios-arm64-simulator" ] ||
 		fail "KosmicKrisp has a Simulator slice, which needs Metal 4"
 fi
-# The software renderer is the Simulator's alone: no device slice carries it,
-# and the Simulator's GL provider does.
-if has_sdk device; then
+# The normal device profile is hardware-rendered; the experimental device
+# profile and the Simulator carry Mesa's CPU rasterizer.
+if has_sdk device && [ "$DEVICE_GPU_PLATFORM" = ios ]; then
 	for framework in $RUNTIME_FRAMEWORKS $GPU_FRAMEWORKS; do
 		"$PYTHON" -B "$ROOT_DIR/scripts/check-software-renderer.py" --absent \
 			"$STAGE/$framework.xcframework/ios-arm64" ||
-			fail "a device slice of $framework carries the software renderer"
+			fail "a hardware device slice of $framework carries the software renderer"
 	done
+fi
+if has_sdk device && [ "$DEVICE_GPU_PLATFORM" = ios-device-software ]; then
+	"$PYTHON" -B "$ROOT_DIR/scripts/check-software-renderer.py" --present-no-llvm \
+		"$STAGE/MesaGallium.xcframework/ios-arm64" ||
+		fail "the device MesaGallium does not carry the software renderer"
 fi
 if has_sdk simulator; then
 	"$PYTHON" -B "$ROOT_DIR/scripts/check-software-renderer.py" --present \

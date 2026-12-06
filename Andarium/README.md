@@ -6,7 +6,9 @@ creates, sizes and erases is the guest. [Kernarium](../Kernarium/README.md)
 stays the developer application for Linux guests and for Android bundles.
 Andarium also runs on an Apple silicon Mac in Designed for iPad mode, and it
 builds for the iOS Simulator, where the guest renders on the CPU for UI tests
-([`graphics.md`](../docs/graphics.md#ios-simulator-software-renderer)).
+([`graphics.md`](../docs/graphics.md#ios-simulator-software-renderer)). This
+branch also experiments with the CPU renderer on iOS devices
+([device software renderer](../docs/graphics.md#ios-device-software-renderer-andarium-experiment)).
 
 ## Ownership
 
@@ -71,15 +73,14 @@ scheme's `test` action runs it.
 
 ## Devices
 
-The guest is drawn with Metal 4, which the A14 and later chips have. No
-capability key names the chip, so `UIRequiredDeviceCapabilities` names `metal`
-and the application asks the GPU for the Metal 4 family at launch
-(`HostDevice.runsGuestGraphics`), refusing to start a guest without it; the
-Simulator draws on the CPU and always passes. iPhone and iPad are supported,
-and so is an Apple silicon Mac in Designed for iPad mode: TestFlight and the
-App Store offer the application to Macs, and every configuration sets
-`SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD` to YES, which gives Xcode its Mac
-destination and adds nothing to the built application.
+This experimental branch renders guest OpenGL with Mesa's CPU rasterizer on
+iOS devices as well as in the Simulator. The app still uses Metal to present
+the resulting frames, but it no longer gates guest startup on Metal 4; the
+hardware-rendered Kernarium profile retains that requirement. iPhone and iPad
+are supported, and so is an Apple silicon Mac in Designed for iPad mode:
+TestFlight and the App Store offer the application to Macs, and every
+configuration sets `SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD` to YES, which gives
+Xcode its Mac destination and adds nothing to the built application.
 `ITSAppUsesNonExemptEncryption` is NO in `Config/Info.plist`.
 
 The iPhone interface is portrait-only and the guest owns its rotation:

@@ -2,17 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Check where the software renderer is.
 
-The iOS Simulator's GPU product renders on the CPU, because the Simulator has
-no Metal 4 device for KosmicKrisp. Only its slices may carry Mesa's software
-rasterizers or the LLVM that llvmpipe JITs through, and a device or macOS
-product must never fall back to either. Every Mach-O binary and static archive
-below each path is inspected:
+The iOS Simulator and the experimental Andarium device profile render on the
+CPU. The Simulator may carry llvmpipe and its LLVM JIT; the device experiment
+carries softpipe only, with no LLVM. The normal device and macOS products must
+not fall back to either. Every Mach-O binary and static archive below each
+path is inspected:
 
-  --absent   none may define a software Gallium screen or an LLVM symbol, or
-             hold the host provider's marker string, so the product can
-             neither select the rasterizer nor JIT;
-  --present  at least one must define a software Gallium screen, so a
-             Simulator slice that lost its rasterizer is caught.
+  --absent           no software Gallium screen, LLVM symbol or software
+                     provider marker may be present;
+  --present          at least one software Gallium screen must be present;
+  --present-no-llvm  a software Gallium screen must be present and no LLVM
+                     symbol may be defined.
 """
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ MAGICS = (
     bytes.fromhex("bebafeca"),
     b"!<arch>\n",
 )
-# The software Gallium screens Mesa can be built with: the two the Simulator
-# prefix names (dependencies/build-apple-gpu.sh). A Zink build has neither.
+# The software Gallium screens Mesa can be built with. The device experiment
+# carries softpipe; the Simulator carries both, and a Zink build has neither.
 SCREEN_CREATORS = ("softpipe_create_screen", "llvmpipe_create_screen")
 # LLVM's C API and its C++ namespace, which gallivm links statically into the
 # Simulator's MesaGallium alone. The leading underscores of a Mach-O name are
@@ -102,6 +102,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--absent", action="store_true")
     mode.add_argument("--present", action="store_true")
+    mode.add_argument("--present-no-llvm", action="store_true")
     parser.add_argument("paths", nargs="+", type=Path)
     arguments = parser.parse_args()
 
@@ -136,7 +137,9 @@ def main() -> int:
                 if marked:
                     failures.append(
                         f"{path}: holds the software provider's marker")
-    if arguments.present and carriers == 0 and not failures:
+            elif arguments.present_no_llvm and llvm:
+                failures.append(f"{path}: defines the LLVM symbol {llvm[0]}")
+    if (arguments.present or arguments.present_no_llvm) and carriers == 0 and not failures:
         failures.append(
             "no binary defines a software Gallium screen: "
             + ", ".join(str(root) for root in arguments.paths))

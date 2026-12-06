@@ -44,11 +44,10 @@ namespace {
 constexpr EGLenum kClientApi = EGL_OPENGL_API;
 constexpr EGLint kRenderableType = EGL_OPENGL_BIT;
 #if UML_GPU_SOFTWARE_RENDERER
-// The iOS Simulator has no Metal 4 device, so its provider is a Mesa software
-// rasterizer on the CPU: llvmpipe, which Mesa prefers once software rendering
-// is forced, or softpipe where GALLIUM_DRIVER names it (the Gallium drivers of
-// dependencies/build-apple-gpu.sh). Mesa's surfaceless platform reaches either
-// through its software device.
+// The iOS Simulator uses Mesa's CPU rasterizer (llvmpipe by default, or
+// softpipe when GALLIUM_DRIVER selects it). The Andarium device experiment
+// builds softpipe alone and selects it before the runtime starts. Mesa's
+// surfaceless platform reaches either through its software device.
 constexpr const char* kProviderName = "software rasterizer";
 constexpr const char* kDriverOverrideVariable = "LIBGL_ALWAYS_SOFTWARE";
 constexpr const char* kDriverOverride = "true";
@@ -332,6 +331,9 @@ void reportGpuRuntimeEnvironment() noexcept
         setDiagnosticEnvironmentDefault("EGL_LOG_LEVEL", "debug");
         setDiagnosticEnvironmentDefault("MESA_DEBUG", "1");
         setDiagnosticEnvironmentDefault("LIBGL_DEBUG", "verbose");
+#if UML_GPU_SOFTWARE_RENDERER && UML_GPU_SOFTWARE_DRIVER_SOFTPIPE
+        setDiagnosticEnvironmentDefault("GALLIUM_DRIVER", "softpipe");
+#endif
 
         std::string details = "compiled_software_renderer=";
         details += UML_GPU_SOFTWARE_RENDERER ? "yes" : "no";
