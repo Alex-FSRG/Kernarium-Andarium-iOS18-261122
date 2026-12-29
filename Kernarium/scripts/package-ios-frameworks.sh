@@ -6,11 +6,11 @@
 #
 # --sdk device (the default) and --sdk simulator select the slices; both may
 # be named, and the XCFrameworks then carry both, so Xcode picks the slice for
-# its destination. The device stack renders with Mesa Zink on KosmicKrisp,
-# which requires Metal 4. The iOS Simulator exposes no Metal 4 device, so its
-# GPU stack is Mesa's CPU rasterizer with no Vulkan driver: the Simulator
-# slices carry no KosmicKrisp, and KosmicKrisp.xcframework has a device slice
-# alone. Only the Simulator's slices may carry the software renderer; the
+# its destination. The device stack renders with Mesa Zink on MoltenVK over
+# Metal 3 (iOS 18 compatible). The iOS Simulator exposes no hardware Vulkan
+# device, so its GPU stack is Mesa's CPU rasterizer with no Vulkan driver: the
+# Simulator slices carry no MoltenVK, and MoltenVK.xcframework has a device
+# slice alone. Only the Simulator's slices may carry the software renderer; the
 # device slices are checked for it. An iOS device build also runs on an Apple
 # silicon Mac in Designed for iPad mode when no device is attached.
 #
@@ -203,10 +203,10 @@ DEVICE_AOT="$ANDROID_RUNTIME_TREE/lib/$AOT_FRAMEWORK.framework"
 SIMULATOR_AOT="$SIMULATOR_ANDROID_RUNTIME_TREE/lib/$AOT_FRAMEWORK.framework"
 
 # Mesa supplies the host GL provider as MesaEGL and MesaGallium. The device
-# stack also has the Vulkan driver they render on, KosmicKrisp; the Simulator's
+# stack also has the Vulkan driver they render on, MoltenVK; the Simulator's
 # has none.
 GL_FRAMEWORKS="MesaEGL MesaGallium"
-GPU_FRAMEWORKS="$GL_FRAMEWORKS KosmicKrisp"
+GPU_FRAMEWORKS="$GL_FRAMEWORKS MoltenVK"
 
 # Packaging is an independent trust boundary: revalidate the complete source,
 # contract, provenance, binary-platform, and provider-negative policy before
@@ -383,10 +383,10 @@ for framework in $GL_FRAMEWORKS; do
 		"$DEVICE_GPU_PREFIX/dSYMs/$framework.framework.dSYM" \
 		"$SIMULATOR_GPU_PREFIX/dSYMs/$framework.framework.dSYM"
 done
-# KosmicKrisp needs Metal 4, so it has a device slice alone.
+# MoltenVK is the device-only Vulkan-to-Metal 3 driver.
 if has_sdk device; then
-	create_xcframework KosmicKrisp "$DEVICE_GPU/KosmicKrisp.framework" "" \
-		"$DEVICE_GPU_PREFIX/dSYMs/KosmicKrisp.framework.dSYM" ""
+	create_xcframework MoltenVK "$DEVICE_GPU/MoltenVK.framework" "" \
+		"$DEVICE_GPU_PREFIX/dSYMs/MoltenVK.framework.dSYM" ""
 fi
 # install_privacy_manifest FRAMEWORK MANIFEST: the manifest goes into every
 # slice of the framework's XCFramework.
@@ -415,7 +415,7 @@ strip_debug_maps()
 }
 strip_debug_maps $RUNTIME_FRAMEWORKS $GL_FRAMEWORKS $AOT_FRAMEWORKS
 if has_sdk device; then
-	strip_debug_maps KosmicKrisp
+	strip_debug_maps MoltenVK
 fi
 # A runtime's dSYM names the kernel's functions at their place in the carrier
 # section (scripts/kernel-dsym-symbols.py), which is how a crash report
@@ -535,10 +535,10 @@ for slice_platform in $PACKAGED_SLICES; do
 			fail "$framework has an invalid runtime search path: $rpaths"
 	done
 done
-# KosmicKrisp has no Simulator slice, so an SDK set holds none for it.
+# MoltenVK has no Simulator slice, so an SDK set holds none for it.
 if has_sdk simulator; then
-	[ ! -e "$STAGE/KosmicKrisp.xcframework/ios-arm64-simulator" ] ||
-		fail "KosmicKrisp has a Simulator slice, which needs Metal 4"
+	[ ! -e "$STAGE/MoltenVK.xcframework/ios-arm64-simulator" ] ||
+		fail "MoltenVK has a Simulator slice, which the Simulator stack does not use"
 fi
 # The software renderer is the Simulator's alone: no device slice carries it,
 # and the Simulator's GL provider does.

@@ -55,7 +55,13 @@ using bitstream::Bytes;
 // 5: the smallest picture side is kVideoEncodeMinimumSide; earlier results list smaller ones.
 // 6: a result that lacked the answer of a probe was cached as if the host had refused it.
 constexpr unsigned kDiscoveryRevision = 6;
-constexpr std::chrono::seconds kDiscoveryWait {300};   // a discovery takes seconds; the bound only ends a stuck one
+#if TARGET_OS_OSX
+constexpr std::chrono::seconds kDiscoveryWait {60};    // a discovery takes seconds; the bound only ends a stuck one
+#else
+// On iOS, cap the synchronous boot wait so an unresponsive VideoToolbox probe
+// cannot stall Linux kernel initialization for five minutes.
+constexpr std::chrono::seconds kDiscoveryWait {15};
+#endif
 constexpr std::uint32_t kProbeWidth = 128;
 constexpr std::uint32_t kProbeHeight = 96;
 constexpr unsigned kSessionProbeLimit = 16;   // the device bounds a guest's streams at eight
@@ -117,11 +123,25 @@ private:
     std::vector<std::vector<std::uint8_t>> templates_;
 };
 
+unsigned effectiveProbeTimeoutMilliseconds(const Probe& probe) noexcept
+{
+#if TARGET_OS_OSX
+    return probe.timeoutMilliseconds;
+#else
+    // On iOS, hardware trial encodes of probe frames finish well within a
+    // second; bounding each attempt prevents a stuck configuration from
+    // exhausting the boot budget across retries.
+    const bool large = std::uint64_t(probe.settings.width) * probe.settings.height >= 3840ull * 2160ull;
+    return std::min(probe.timeoutMilliseconds, large ? 5'000u : 3'000u);
+#endif
+}
+
 Stream runProbe(const Probe& probe)
 {
     Stream out;
     auto encoder = makeProbeEncoder();
-    encoder->setDrainWait(probe.timeoutMilliseconds);
+    const unsigned timeoutMilliseconds = effectiveProbeTimeoutMilliseconds(probe);
+    encoder->setDrainWait(timeoutMilliseconds);
     out.status = encoder->configureUnchecked(probe.settings);
     out.diagnostic = encoder->diagnostic();
     if (out.status != VideoEncodeStatus::ok) return out;
@@ -129,7 +149,7 @@ Stream runProbe(const Probe& probe)
 
     Filler filler;
     const auto start = Clock::now();
-    const auto deadline = start + std::chrono::milliseconds(probe.timeoutMilliseconds);
+    const auto deadline = start + std::chrono::milliseconds(timeoutMilliseconds);
     unsigned submitted = 0, pictures = 0, errors = 0;
     bool drained = false, draining = false;
     while (!drained && Clock::now() < deadline) {
@@ -1159,8 +1179,12 @@ public:
         // discovery whose thread could not be created is not running, and nothing
         // is waited for.
         if (!state_->condition.wait_for(lock, std::chrono::milliseconds(state_->hooks.waitMilliseconds),
-                                        [&] { return state_->result != nullptr || !state_->running; }))
+                                        [&] { return state_->result != nullptr || !state_->running; })) {
+            std::fprintf(stderr,
+                         "Video encoder discovery: timed out after %u ms; proceeding without hardware video encoder\n",
+                         state_->hooks.waitMilliseconds);
             return State::unknown();
+        }
         return state_->result ? state_->result : State::unknown();
     }
 

@@ -145,12 +145,14 @@ if [ ! -d "$ROOT_DIR/.build/dependencies/ios-zstd/LibZstd.xcframework" ]; then
 	"$ROOT_DIR/dependencies/build-ios-zstd.sh"
 fi
 
-# Ensure Apple GPU device prefix exists
+# Ensure Apple GPU device prefix exists (Mesa Zink on MoltenVK / Metal 3).
 DEVICE_GPU_PREFIX="$ROOT_DIR/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-arm64"
-if [ ! -d "$DEVICE_GPU_PREFIX/Frameworks/KosmicKrisp.framework" ]; then
-	if [ ! -f "$ROOT_DIR/external/sources/mesa/meson.build" ]; then
-		"$ROOT_DIR/dependencies/prepare.sh" --product apple-gpu-vulkan-experiment
+if ! "$ROOT_DIR/dependencies/build-apple-gpu.sh" --platform ios --prefix "$DEVICE_GPU_PREFIX" --verify-only >/dev/null 2>&1; then
+	if [ -e "$DEVICE_GPU_PREFIX" ] || [ -L "$DEVICE_GPU_PREFIX" ]; then
+		rm -rf -- "$DEVICE_GPU_PREFIX"
 	fi
+	"$ROOT_DIR/dependencies/prepare.sh" --product apple-gpu-vulkan-experiment --recreate
+	"$ROOT_DIR/dependencies/prepare.sh" --archive-manifest "$ROOT_DIR/dependencies/moltenvk/archives.tsv"
 	"$ROOT_DIR/dependencies/build-apple-gpu.sh" --platform ios --prefix "$DEVICE_GPU_PREFIX"
 fi
 
@@ -211,11 +213,11 @@ package_ipa()
 
 # Build Andarium
 if [ "$APP" = "both" ] || [ "$APP" = "Andarium" ]; then
-	if [ ! -d "$ROOT_DIR/.build/kernarium-xcframeworks/KRuntime_Android_6_18_4K.framework" ]; then
+	if [ ! -d "$ROOT_DIR/.build/kernarium-runtime-ios-device-android-4k/Kernarium/Runtime/KRuntime_Android_6_18_4K.framework" ]; then
 		cmake --preset kernarium-ios-device-android
 		cmake --build --preset kernarium-ios-device-android
-		"$ROOT_DIR/Kernarium/scripts/package-ios-frameworks.sh" --runtimes android
 	fi
+	"$ROOT_DIR/Kernarium/scripts/package-ios-frameworks.sh" --sdk device --runtimes android
 
 	# Stage the guest system before archiving Andarium. Never produce an IPA
 	# when the system release is absent or staging fails.
@@ -241,15 +243,15 @@ fi
 
 # Build Kernarium
 if [ "$APP" = "both" ] || [ "$APP" = "Kernarium" ]; then
-	if [ ! -d "$ROOT_DIR/.build/kernarium-xcframeworks/KRuntime_6_18_4K.framework" ]; then
+	if [ ! -d "$ROOT_DIR/.build/kernarium-runtime-ios-device/Kernarium/Runtime/KRuntime_6_18_4K.framework" ]; then
 		cmake --preset kernarium-ios-device
 		cmake --build --preset kernarium-ios-device
-		if [ ! -d "$ROOT_DIR/.build/kernarium-xcframeworks/KRuntime_Android_6_18_4K.framework" ]; then
-			cmake --preset kernarium-ios-device-android
-			cmake --build --preset kernarium-ios-device-android
-		fi
-		"$ROOT_DIR/Kernarium/scripts/package-ios-frameworks.sh" --sdk device --runtimes all
 	fi
+	if [ ! -d "$ROOT_DIR/.build/kernarium-runtime-ios-device-android-4k/Kernarium/Runtime/KRuntime_Android_6_18_4K.framework" ]; then
+		cmake --preset kernarium-ios-device-android
+		cmake --build --preset kernarium-ios-device-android
+	fi
+	"$ROOT_DIR/Kernarium/scripts/package-ios-frameworks.sh" --sdk device --runtimes all
 
 	package_ipa Kernarium "$ROOT_DIR/Kernarium/Kernarium.xcodeproj" Kernarium
 fi

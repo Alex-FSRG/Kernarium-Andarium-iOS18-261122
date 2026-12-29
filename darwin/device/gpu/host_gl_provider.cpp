@@ -44,22 +44,30 @@ namespace {
 constexpr EGLenum kClientApi = EGL_OPENGL_API;
 constexpr EGLint kRenderableType = EGL_OPENGL_BIT;
 #if UML_GPU_SOFTWARE_RENDERER
-// The iOS Simulator has no Metal 4 device, so its provider is a Mesa software
-// rasterizer on the CPU: llvmpipe, which Mesa prefers once software rendering
-// is forced, or softpipe where GALLIUM_DRIVER names it (the Gallium drivers of
-// dependencies/build-apple-gpu.sh). Mesa's surfaceless platform reaches either
-// through its software device.
+// The iOS Simulator has no hardware Vulkan device, so its provider is a Mesa
+// software rasterizer on the CPU: llvmpipe, which Mesa prefers once software
+// rendering is forced, or softpipe where GALLIUM_DRIVER names it (the Gallium
+// drivers of dependencies/build-apple-gpu.sh). Mesa's surfaceless platform
+// reaches either through its software device.
 constexpr const char* kProviderName = "software rasterizer";
 constexpr const char* kDriverOverrideVariable = "LIBGL_ALWAYS_SOFTWARE";
 constexpr const char* kDriverOverride = "true";
 constexpr const char* kProviderMarker =
     "Virgl software rasterizer provider: software\n";
-#else
+#elif UML_GPU_HAS_VENUS
 constexpr const char* kProviderName = "Zink/KosmicKrisp";
 constexpr const char* kDriverOverrideVariable = "MESA_LOADER_DRIVER_OVERRIDE";
 constexpr const char* kDriverOverride = "zink";
 constexpr const char* kProviderMarker =
     "Virgl Zink/KosmicKrisp provider: hardware\n";
+#else
+// iOS 18 exposes Metal 3 without Metal 4 (KosmicKrisp), so the iOS device
+// hardware provider renders Mesa Zink over MoltenVK on Metal 3.
+constexpr const char* kProviderName = "Zink/MoltenVK";
+constexpr const char* kDriverOverrideVariable = "MESA_LOADER_DRIVER_OVERRIDE";
+constexpr const char* kDriverOverride = "zink";
+constexpr const char* kProviderMarker =
+    "Virgl Zink/MoltenVK provider: hardware\n";
 #endif
 
 void reportEglFailure(const char* operation) noexcept
@@ -335,10 +343,18 @@ void reportGpuRuntimeEnvironment() noexcept
 
         std::string details = "compiled_software_renderer=";
         details += UML_GPU_SOFTWARE_RENDERER ? "yes" : "no";
+        details += " compiled_venus=";
+        details += UML_GPU_HAS_VENUS ? "yes" : "no";
+        details += " provider=";
+        details += kProviderName;
         details += " driver_override_variable=";
         details += kDriverOverrideVariable;
         details += " driver_override=";
         details += environmentValue(kDriverOverrideVariable);
+        details += " mesa_gl_version_override=";
+        details += environmentValue("MESA_GL_VERSION_OVERRIDE");
+        details += " allow_compressed_fallback=";
+        details += environmentValue("allow_compressed_fallback");
         details += " gallium_driver=";
         details += environmentValue("GALLIUM_DRIVER");
         details += " libgl_always_software=";
@@ -369,6 +385,23 @@ void reportGpuRuntimeEnvironment() noexcept
                 "eglInitialize could not be resolved through RTLD_DEFAULT");
         }
 
+#if !UML_GPU_SOFTWARE_RENDERER
+        void* vkGetInstanceProcAddrSymbol =
+            ::dlsym(RTLD_DEFAULT, "vkGetInstanceProcAddr");
+        Dl_info vkSymbolInfo {};
+        if (vkGetInstanceProcAddrSymbol != nullptr &&
+            ::dladdr(vkGetInstanceProcAddrSymbol, &vkSymbolInfo) != 0 &&
+            vkSymbolInfo.dli_fname != nullptr) {
+            writeGpuDiagnostic("vulkan-symbol-owner",
+                std::string("vkGetInstanceProcAddr=") + vkSymbolInfo.dli_fname +
+                " symbol=" + (vkSymbolInfo.dli_sname == nullptr
+                    ? "(unknown)" : vkSymbolInfo.dli_sname));
+        } else {
+            writeGpuDiagnostic("vulkan-symbol-owner",
+                "vkGetInstanceProcAddr could not be resolved through RTLD_DEFAULT");
+        }
+#endif
+
         std::string images;
         const std::uint32_t imageCount = _dyld_image_count();
         for (std::uint32_t index = 0; index < imageCount; ++index) {
@@ -386,6 +419,7 @@ void reportGpuRuntimeEnvironment() noexcept
                 name.find("softpipe") == std::string_view::npos &&
                 name.find("epoxy") == std::string_view::npos &&
                 name.find("KosmicKrisp") == std::string_view::npos &&
+                name.find("MoltenVK") == std::string_view::npos &&
                 name.find("virgl") == std::string_view::npos)
                 continue;
             if (!images.empty())
@@ -400,6 +434,150 @@ void reportGpuRuntimeEnvironment() noexcept
             "diagnostic collection raised an exception");
     }
 }
+
+#if !UML_GPU_SOFTWARE_RENDERER
+void reportVulkanDriverFailureProbe() noexcept
+{
+    try {
+        using VkResult = std::int32_t;
+        using VkStructureType = std::uint32_t;
+        using VkFlags = std::uint32_t;
+        using VkInstance = void*;
+        using VkPhysicalDevice = void*;
+        using PfnVoidFunction = void (*)();
+        using PfnGetInstanceProcAddr = PfnVoidFunction (*)(VkInstance, const char*);
+
+        constexpr VkResult kVkSuccess = 0;
+        constexpr VkStructureType kVkStructureTypeApplicationInfo = 0;
+        constexpr VkStructureType kVkStructureTypeInstanceCreateInfo = 1;
+        constexpr std::uint32_t kVkApiVersion1_2 = (1U << 22U) | (2U << 12U);
+
+        struct VkApplicationInfo {
+            VkStructureType sType;
+            const void* pNext;
+            const char* pApplicationName;
+            std::uint32_t applicationVersion;
+            const char* pEngineName;
+            std::uint32_t engineVersion;
+            std::uint32_t apiVersion;
+        };
+        struct VkInstanceCreateInfo {
+            VkStructureType sType;
+            const void* pNext;
+            VkFlags flags;
+            const VkApplicationInfo* pApplicationInfo;
+            std::uint32_t enabledLayerCount;
+            const char* const* ppEnabledLayerNames;
+            std::uint32_t enabledExtensionCount;
+            const char* const* ppEnabledExtensionNames;
+        };
+        struct VkPhysicalDevicePropertiesPrefix {
+            std::uint32_t apiVersion;
+            std::uint32_t driverVersion;
+            std::uint32_t vendorID;
+            std::uint32_t deviceID;
+            std::uint32_t deviceType;
+            char deviceName[256];
+            std::uint8_t tail[1024];
+        };
+
+        const auto getInstanceProcAddr =
+            reinterpret_cast<PfnGetInstanceProcAddr>(
+                ::dlsym(RTLD_DEFAULT, "vkGetInstanceProcAddr"));
+        if (getInstanceProcAddr == nullptr) {
+            writeGpuDiagnostic("vulkan-probe", "vkGetInstanceProcAddr unresolved");
+            return;
+        }
+        using PfnCreateInstance = VkResult (*)(
+            const VkInstanceCreateInfo*, const void*, VkInstance*);
+        using PfnDestroyInstance = void (*)(VkInstance, const void*);
+        using PfnEnumeratePhysicalDevices = VkResult (*)(
+            VkInstance, std::uint32_t*, VkPhysicalDevice*);
+        using PfnGetPhysicalDeviceProperties = void (*)(
+            VkPhysicalDevice, void*);
+
+        const auto createInstance = reinterpret_cast<PfnCreateInstance>(
+            getInstanceProcAddr(nullptr, "vkCreateInstance"));
+        if (createInstance == nullptr) {
+            writeGpuDiagnostic("vulkan-probe", "vkCreateInstance unresolved");
+            return;
+        }
+        const VkApplicationInfo appInfo {
+            .sType = kVkStructureTypeApplicationInfo,
+            .pNext = nullptr,
+            .pApplicationName = "Kernarium",
+            .applicationVersion = 1,
+            .pEngineName = "Kernarium",
+            .engineVersion = 1,
+            .apiVersion = kVkApiVersion1_2,
+        };
+        const VkInstanceCreateInfo createInfo {
+            .sType = kVkStructureTypeInstanceCreateInfo,
+            .pNext = nullptr,
+            .flags = 0,
+            .pApplicationInfo = &appInfo,
+            .enabledLayerCount = 0,
+            .ppEnabledLayerNames = nullptr,
+            .enabledExtensionCount = 0,
+            .ppEnabledExtensionNames = nullptr,
+        };
+        VkInstance instance = nullptr;
+        const VkResult createResult = createInstance(&createInfo, nullptr, &instance);
+        if (createResult != kVkSuccess || instance == nullptr) {
+            writeGpuDiagnostic(
+                "vulkan-probe",
+                "vkCreateInstance failed result=" + std::to_string(createResult));
+            return;
+        }
+        const auto destroyInstance = reinterpret_cast<PfnDestroyInstance>(
+            getInstanceProcAddr(instance, "vkDestroyInstance"));
+        const auto enumeratePhysicalDevices =
+            reinterpret_cast<PfnEnumeratePhysicalDevices>(
+                getInstanceProcAddr(instance, "vkEnumeratePhysicalDevices"));
+        const auto getPhysicalDeviceProperties =
+            reinterpret_cast<PfnGetPhysicalDeviceProperties>(
+                getInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties"));
+        if (enumeratePhysicalDevices == nullptr) {
+            writeGpuDiagnostic(
+                "vulkan-probe", "vkEnumeratePhysicalDevices unresolved");
+            if (destroyInstance != nullptr)
+                destroyInstance(instance, nullptr);
+            return;
+        }
+        std::uint32_t deviceCount = 0;
+        const VkResult countResult =
+            enumeratePhysicalDevices(instance, &deviceCount, nullptr);
+        std::string summary = "vkCreateInstance=0 count_result=" +
+            std::to_string(countResult) +
+            " physical_device_count=" + std::to_string(deviceCount);
+        if (countResult == kVkSuccess && deviceCount > 0) {
+            std::vector<VkPhysicalDevice> devices(deviceCount);
+            const VkResult listResult =
+                enumeratePhysicalDevices(instance, &deviceCount, devices.data());
+            summary += " list_result=" + std::to_string(listResult);
+            if (listResult == kVkSuccess &&
+                deviceCount > 0 &&
+                getPhysicalDeviceProperties != nullptr) {
+                VkPhysicalDevicePropertiesPrefix properties {};
+                getPhysicalDeviceProperties(devices[0], &properties);
+                properties.deviceName[sizeof(properties.deviceName) - 1] = '\0';
+                const std::uint32_t apiMajor = (properties.apiVersion >> 22U) & 0x7fU;
+                const std::uint32_t apiMinor = (properties.apiVersion >> 12U) & 0x3ffU;
+                const std::uint32_t apiPatch = properties.apiVersion & 0xfffU;
+                summary += " device0=" + std::string(properties.deviceName) +
+                    " api=" + std::to_string(apiMajor) + "." +
+                    std::to_string(apiMinor) + "." + std::to_string(apiPatch) +
+                    " driver=" + std::to_string(properties.driverVersion);
+            }
+        }
+        writeGpuDiagnostic("vulkan-probe", summary);
+        if (destroyInstance != nullptr)
+            destroyInstance(instance, nullptr);
+    } catch (...) {
+        writeGpuDiagnostic("vulkan-probe", "probe raised an exception");
+    }
+}
+#endif
 
 } // namespace
 
@@ -438,6 +616,16 @@ void* HostGlProvider::display() noexcept
             std::string_view(driverOverride) != kDriverOverride) {
             (void)::setenv(kDriverOverrideVariable, kDriverOverride, 1);
         }
+#if !UML_GPU_SOFTWARE_RENDERER && !UML_GPU_HAS_VENUS
+        // MoltenVK on iOS 18 Metal 3 exposes Vulkan 1.4 without
+        // VK_EXT_transform_feedback, and iOS Apple GPUs lack desktop BC/RGTC
+        // compression (while natively supporting ETC2 and ASTC). Enable Mesa's
+        // compressed-format fallback and expose OpenGL 3.3 Core so vrend can
+        // initialize a hardware-accelerated desktop context with compute, SSBO,
+        // image, ETC2, ASTC, and zero-copy Metal scanout extensions.
+        setDiagnosticEnvironmentDefault("MESA_GL_VERSION_OVERRIDE", "3.3");
+        setDiagnosticEnvironmentDefault("allow_compressed_fallback", "true");
+#endif
         reportGpuRuntimeEnvironment();
         if (!bindClientApi()) {
             writeGpuDiagnostic("provider-display", "failed: eglBindAPI");
@@ -462,6 +650,9 @@ void* HostGlProvider::display() noexcept
         EGLint minor = 0;
         if (eglInitialize(eglDisplay, &major, &minor) != EGL_TRUE) {
             const EGLint explicitError = eglGetError();
+#if !UML_GPU_SOFTWARE_RENDERER
+            reportVulkanDriverFailureProbe();
+#endif
             writeGpuDiagnostic(
                 "egl-explicit-device-display-info",
                 eglDisplayStrings(eglDisplay));

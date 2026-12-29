@@ -7,9 +7,9 @@
 #
 # usage: embed-device-framework.sh [--optional] XCFRAMEWORK
 #
-# KosmicKrisp is the Vulkan driver of the device's GPU stack and requires
-# Metal 4, which the Simulator does not have, so its XCFramework has a device
-# slice alone. Xcode resolves a slice of every XCFramework in an Embed
+# The device Vulkan driver (MoltenVK on iOS 18 Metal 3) is packaged for the
+# device alone: the Simulator renders on the CPU and carries no Vulkan driver,
+# so its XCFramework has a device slice alone. Xcode resolves a slice of every XCFramework in an Embed
 # Frameworks phase for the SDK it builds, and a platform filter cannot name
 # the device apart from the Simulator, so a device-only framework cannot sit
 # in that phase of a target the Simulator also builds. This script embeds it

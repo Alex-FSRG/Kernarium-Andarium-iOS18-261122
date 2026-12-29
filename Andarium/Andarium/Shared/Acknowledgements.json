@@ -218,8 +218,7 @@
   {
    "frameworks": [
     "MesaEGL",
-    "MesaGallium",
-    "KosmicKrisp"
+    "MesaGallium"
    ],
    "components": [
     "mesa"
@@ -236,6 +235,22 @@
    "copyright": "Intel Corporation, Google LLC, LunarG, Inc., Collabora Ltd., Valve Corporation, Red Hat, Inc., VMware, Inc., Advanced Micro Devices, Inc. and other Mesa contributors",
    "license": "MIT License",
    "spdx": "MIT"
+  },
+  {
+   "frameworks": [
+    "MoltenVK"
+   ],
+   "components": [],
+   "licenses": [
+    "apache-2.0"
+   ],
+   "texts": [],
+   "id": "moltenvk",
+   "group": "graphics",
+   "name": "MoltenVK",
+   "copyright": "2015-2026 The Brenwill Workshop Ltd.",
+   "license": "Apache License 2.0",
+   "spdx": "Apache-2.0"
   },
   {
    "frameworks": [],
@@ -293,24 +308,6 @@
    "copyright": "2015-2026 The Khronos Group Inc.",
    "license": "Apache License 2.0 or MIT License",
    "spdx": "Apache-2.0 OR MIT"
-  },
-  {
-   "frameworks": [],
-   "components": [
-    "venus-protocol"
-   ],
-   "licenses": [],
-   "texts": [
-    {
-     "text": "MIT License\n\nCopyright (c) 2020 Google LLC\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
-    }
-   ],
-   "id": "venus-protocol",
-   "group": "graphics",
-   "name": "Venus Protocol",
-   "copyright": "Google LLC",
-   "license": "MIT License",
-   "spdx": "MIT"
   },
   {
    "frameworks": [],

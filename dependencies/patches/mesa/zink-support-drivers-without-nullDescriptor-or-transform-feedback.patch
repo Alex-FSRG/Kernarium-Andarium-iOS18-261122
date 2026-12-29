@@ -1,0 +1,352 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex-FSRG <ghomnmm6078@proton.me>
+Date: Tue, 29 Dec 2026 13:13:51 +0100
+Subject: [PATCH] zink: support drivers without nullDescriptor or transform
+ feedback
+
+MoltenVK on iOS 18 Metal 3 implements Vulkan 1.4 without
+robustness2.nullDescriptor or VK_EXT_transform_feedback. Allow zink
+screens to initialize without nullDescriptor by disabling descriptor
+buffer mode and binding per-context dummy buffer, buffer view, and 2D
+image view resources for unbound descriptors and vertex buffers. Also
+guard stream-output target binding and draw streamout emission on
+have_EXT_transform_feedback so callers never reach unloaded transform
+feedback entry points when the extension is absent.
+---
+ src/gallium/drivers/zink/zink_context.c | 149 ++++++++++++++++++++----
+ src/gallium/drivers/zink/zink_draw.cpp  |   2 +-
+ src/gallium/drivers/zink/zink_screen.c  |  13 ++-
+ src/gallium/drivers/zink/zink_types.h   |   5 +
+ 4 files changed, 139 insertions(+), 30 deletions(-)
+
+diff --git a/src/gallium/drivers/zink/zink_context.c b/src/gallium/drivers/zink/zink_context.c
+index a11491f942bef612ccf9e9591ec3f749fe1c7d71..af4f674d1b613ccdd191031f2eb62a3967a7a52f 100644
+--- a/src/gallium/drivers/zink/zink_context.c
++++ b/src/gallium/drivers/zink/zink_context.c
+@@ -199,7 +199,13 @@ zink_context_destroy(struct pipe_context *pctx)
+    if (ctx->blitter)
+       util_blitter_destroy(ctx->blitter);
+ 
++   if (ctx->dummy_sampler)
++      VKSCR(DestroySampler)(screen->dev, ctx->dummy_sampler, NULL);
++   ctx->dummy_bufferview = NULL;
++   pipe_resource_reference(&ctx->dummy_vertex_buffer, NULL);
+    pipe_resource_reference(&ctx->dummy_xfb_buffer, NULL);
++   ctx->dummy_surface = NULL;
++   pipe_resource_reference(&ctx->dummy_surface_res, NULL);
+ 
+    zink_descriptors_deinit_bindless(ctx);
+ 
+@@ -758,7 +764,9 @@ update_descriptor_state_ubo_lazy(struct zink_context *ctx, mesa_shader_stage sha
+       }
+ #endif
+    } else {
+-      ctx->di.t.ubos[shader][slot].buffer = VK_NULL_HANDLE;
++      bool have_null_descriptors = screen->info.rb2_feats.nullDescriptor;
++      ctx->di.t.ubos[shader][slot].buffer = have_null_descriptors ? VK_NULL_HANDLE :
++         zink_resource(ctx->dummy_vertex_buffer)->obj->buffer;
+       ctx->di.t.ubos[shader][slot].range = VK_WHOLE_SIZE;
+    }
+    return res;
+@@ -781,13 +789,16 @@ update_descriptor_state_ssbo_db(struct zink_context *ctx, mesa_shader_stage shad
+ ALWAYS_INLINE static struct zink_resource *
+ update_descriptor_state_ssbo_lazy(struct zink_context *ctx, mesa_shader_stage shader, unsigned slot, struct zink_resource *res)
+ {
++   struct zink_screen *screen = zink_screen(ctx->base.screen);
+    ctx->di.t.ssbos[shader][slot].offset = ctx->ssbos[shader][slot].buffer_offset;
+    ctx->di.descriptor_res[ZINK_DESCRIPTOR_TYPE_SSBO][shader][slot] = res;
+    if (res) {
+       ctx->di.t.ssbos[shader][slot].buffer = res->obj->buffer;
+       ctx->di.t.ssbos[shader][slot].range = ctx->ssbos[shader][slot].buffer_size;
+    } else {
+-      ctx->di.t.ssbos[shader][slot].buffer = VK_NULL_HANDLE;
++      bool have_null_descriptors = screen->info.rb2_feats.nullDescriptor;
++      ctx->di.t.ssbos[shader][slot].buffer = have_null_descriptors ? VK_NULL_HANDLE :
++         zink_resource(ctx->dummy_vertex_buffer)->obj->buffer;
+       ctx->di.t.ssbos[shader][slot].range = VK_WHOLE_SIZE;
+    }
+    return res;
+@@ -834,13 +845,20 @@ update_descriptor_state_sampler(struct zink_context *ctx, mesa_shader_stage shad
+          }
+       }
+    } else {
+-      ctx->di.textures[shader][slot].imageView = VK_NULL_HANDLE;
+-      ctx->di.textures[shader][slot].imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+-      if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
+-         ctx->di.db.tbos[shader][slot].address = 0;
+-         ctx->di.db.tbos[shader][slot].range = VK_WHOLE_SIZE;
++      if (likely(screen->info.rb2_feats.nullDescriptor)) {
++         ctx->di.textures[shader][slot].imageView = VK_NULL_HANDLE;
++         ctx->di.textures[shader][slot].imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++         if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
++            ctx->di.db.tbos[shader][slot].address = 0;
++            ctx->di.db.tbos[shader][slot].range = VK_WHOLE_SIZE;
++         } else {
++            ctx->di.t.tbos[shader][slot] = VK_NULL_HANDLE;
++         }
+       } else {
+-         ctx->di.t.tbos[shader][slot] = VK_NULL_HANDLE;
++         assert(zink_descriptor_mode != ZINK_DESCRIPTOR_MODE_DB);
++         ctx->di.textures[shader][slot].imageView = ctx->dummy_surface->image_view;
++         ctx->di.textures[shader][slot].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
++         ctx->di.t.tbos[shader][slot] = ctx->dummy_bufferview->buffer_view;
+       }
+    }
+    return res;
+@@ -877,11 +895,18 @@ update_descriptor_state_image(struct zink_context *ctx, mesa_shader_stage shader
+       }
+    } else {
+       memset(&ctx->di.images[shader][slot], 0, sizeof(ctx->di.images[shader][slot]));
+-      if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
+-         ctx->di.db.texel_images[shader][slot].address = 0;
+-         ctx->di.db.texel_images[shader][slot].range = VK_WHOLE_SIZE;
++      if (likely(screen->info.rb2_feats.nullDescriptor)) {
++         if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
++            ctx->di.db.texel_images[shader][slot].address = 0;
++            ctx->di.db.texel_images[shader][slot].range = VK_WHOLE_SIZE;
++         } else {
++            ctx->di.t.texel_images[shader][slot] = VK_NULL_HANDLE;
++         }
+       } else {
+-         ctx->di.t.texel_images[shader][slot] = VK_NULL_HANDLE;
++         assert(zink_descriptor_mode != ZINK_DESCRIPTOR_MODE_DB);
++         ctx->di.images[shader][slot].imageView = ctx->dummy_surface->image_view;
++         ctx->di.images[shader][slot].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
++         ctx->di.t.texel_images[shader][slot] = ctx->dummy_bufferview->buffer_view;
+       }
+    }
+    return res;
+@@ -925,7 +950,8 @@ zink_bind_sampler_states(struct pipe_context *pctx,
+                ctx->di.textures[shader][start_slot + i].sampler = state->sampler_clamped;
+          }
+       } else {
+-         ctx->di.textures[shader][start_slot + i].sampler = VK_NULL_HANDLE;
++         ctx->di.textures[shader][start_slot + i].sampler =
++            screen->info.rb2_feats.nullDescriptor ? VK_NULL_HANDLE : ctx->dummy_sampler;
+       }
+    }
+    ctx->di.num_samplers[shader] = start_slot + num_samplers;
+@@ -1687,7 +1713,9 @@ zink_bind_vertex_buffers_internal(struct zink_context *ctx, const struct pipe_ve
+          buffers[i] = res->obj->buffer;
+          buffer_offsets[i] = vb->buffer_offset;
+       } else {
+-         buffers[i] = VK_NULL_HANDLE;
++         struct zink_screen *screen = zink_screen(ctx->base.screen);
++         buffers[i] = screen->info.rb2_feats.nullDescriptor ? VK_NULL_HANDLE :
++            zink_resource(ctx->dummy_vertex_buffer)->obj->buffer;
+          buffer_offsets[i] = 0;
+       }
+    }
+@@ -2768,17 +2796,30 @@ remove_bindless_resident(struct zink_context *ctx, struct zink_bindless_descript
+ static void
+ zero_bindless_descriptor(struct zink_context *ctx, uint32_t handle, bool is_buffer, bool is_image)
+ {
+-   if (is_buffer) {
+-      if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
+-         ctx->di.bindless[is_image].db.buffer_infos[handle].address = 0;
+-         ctx->di.bindless[is_image].db.buffer_infos[handle].range = 0;
++   if (likely(zink_screen(ctx->base.screen)->info.rb2_feats.nullDescriptor)) {
++      if (is_buffer) {
++         if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
++            ctx->di.bindless[is_image].db.buffer_infos[handle].address = 0;
++            ctx->di.bindless[is_image].db.buffer_infos[handle].range = 0;
++         } else {
++            VkBufferView *bv = &ctx->di.bindless[is_image].t.buffer_infos[handle];
++            *bv = VK_NULL_HANDLE;
++         }
+       } else {
+-         VkBufferView *bv = &ctx->di.bindless[is_image].t.buffer_infos[handle];
+-         *bv = VK_NULL_HANDLE;
++         VkDescriptorImageInfo *ii = &ctx->di.bindless[is_image].img_infos[handle];
++         memset(ii, 0, sizeof(*ii));
+       }
+    } else {
+-      VkDescriptorImageInfo *ii = &ctx->di.bindless[is_image].img_infos[handle];
+-      memset(ii, 0, sizeof(*ii));
++      if (is_buffer) {
++         assert(zink_descriptor_mode != ZINK_DESCRIPTOR_MODE_DB);
++         VkBufferView *bv = &ctx->di.bindless[is_image].t.buffer_infos[handle];
++         *bv = ctx->dummy_bufferview->buffer_view;
++      } else {
++         VkDescriptorImageInfo *ii = &ctx->di.bindless[is_image].img_infos[handle];
++         ii->sampler = ctx->dummy_sampler;
++         ii->imageView = ctx->dummy_surface->image_view;
++         ii->imageLayout = VK_IMAGE_LAYOUT_GENERAL;
++      }
+    }
+ }
+ 
+@@ -3094,7 +3135,8 @@ zink_update_fbfetch(struct zink_context *ctx)
+          return false;
+       zink_batch_no_rp(ctx);
+       ctx->di.fbfetch.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+-      ctx->di.fbfetch.imageView = VK_NULL_HANDLE;
++      ctx->di.fbfetch.imageView = zink_screen(ctx->base.screen)->info.rb2_feats.nullDescriptor ?
++         VK_NULL_HANDLE : ctx->dummy_surface->image_view;
+       ctx->invalidate_descriptor_state(ctx, MESA_SHADER_FRAGMENT, ZINK_DESCRIPTOR_TYPE_UBO, 0, 1);
+       ctx->dynamic_fb.flags[0].flags &= ~VK_RENDERING_ATTACHMENT_INPUT_ATTACHMENT_FEEDBACK_BIT_KHR;
+       return true;
+@@ -3115,7 +3157,8 @@ zink_update_fbfetch(struct zink_context *ctx)
+          zink_set_fs_base_key(ctx)->fbfetch_ms = fbfetch_ms;
+       ctx->dynamic_fb.flags[0].flags |= VK_RENDERING_ATTACHMENT_INPUT_ATTACHMENT_FEEDBACK_BIT_KHR;
+    } else {
+-      ctx->di.fbfetch.imageView = VK_NULL_HANDLE;
++      ctx->di.fbfetch.imageView = zink_screen(ctx->base.screen)->info.rb2_feats.nullDescriptor ?
++         VK_NULL_HANDLE : ctx->dummy_surface->image_view;
+       ctx->dynamic_fb.flags[0].flags &= ~VK_RENDERING_ATTACHMENT_INPUT_ATTACHMENT_FEEDBACK_BIT_KHR;
+    }
+    bool ret = false;
+@@ -5018,6 +5061,9 @@ zink_set_stream_output_targets(struct pipe_context *pctx,
+ {
+    struct zink_context *ctx = zink_context(pctx);
+ 
++   if (!zink_screen(pctx->screen)->info.have_EXT_transform_feedback)
++      num_targets = 0;
++
+    /* always set counter_buffer_valid=false on unbind:
+     * - on resume (indicated by offset==-1), set counter_buffer_valid=true
+     * - otherwise the counter buffer is invalidated
+@@ -6219,6 +6265,44 @@ zink_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
+          PIPE_BIND_STREAM_OUTPUT, PIPE_USAGE_IMMUTABLE, sizeof(data));
+       if (!ctx->dummy_xfb_buffer)
+          goto fail;
++      if (!screen->info.rb2_feats.nullDescriptor) {
++         ctx->dummy_vertex_buffer = pipe_buffer_create(&screen->base,
++            PIPE_BIND_VERTEX_BUFFER | PIPE_BIND_SHADER_IMAGE, PIPE_USAGE_IMMUTABLE, sizeof(data));
++         if (!ctx->dummy_vertex_buffer)
++            goto fail;
++         ctx->dummy_bufferview = get_buffer_view(ctx, zink_resource(ctx->dummy_vertex_buffer),
++            PIPE_FORMAT_R8G8B8A8_UNORM, 0, sizeof(data));
++         if (!ctx->dummy_bufferview)
++            goto fail;
++         struct pipe_resource rtempl = {0};
++         rtempl.width0 = 1;
++         rtempl.height0 = 1;
++         rtempl.depth0 = 1;
++         rtempl.array_size = 1;
++         rtempl.format = PIPE_FORMAT_R8G8B8A8_UNORM;
++         rtempl.target = PIPE_TEXTURE_2D;
++         rtempl.bind = PIPE_BIND_RENDER_TARGET | PIPE_BIND_SAMPLER_VIEW | PIPE_BIND_SHADER_IMAGE;
++         ctx->dummy_surface_res = pscreen->resource_create(pscreen, &rtempl);
++         if (!ctx->dummy_surface_res)
++            goto fail;
++         struct pipe_surface surf_templ = {0};
++         surf_templ.texture = ctx->dummy_surface_res;
++         surf_templ.format = PIPE_FORMAT_R8G8B8A8_UNORM;
++         ctx->dummy_surface = zink_create_fb_surface(&ctx->base, &surf_templ);
++         if (!ctx->dummy_surface)
++            goto fail;
++         VkSamplerCreateInfo sci = {0};
++         sci.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
++         sci.magFilter = VK_FILTER_NEAREST;
++         sci.minFilter = VK_FILTER_NEAREST;
++         sci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
++         sci.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
++         sci.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
++         sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
++         sci.maxLod = VK_LOD_CLAMP_NONE;
++         if (VKSCR(CreateSampler)(screen->dev, &sci, NULL, &ctx->dummy_sampler) != VK_SUCCESS)
++            goto fail;
++      }
+    }
+    if (!is_copy_only) {
+       if (!zink_descriptors_init(ctx))
+@@ -6270,6 +6354,14 @@ zink_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
+       ctx->invalidate_descriptor_state = zink_context_invalidate_descriptor_state;
+    if (!is_copy_only && !is_compute_only) {
+       pipe_buffer_write_nooverlap(&ctx->base, ctx->dummy_xfb_buffer, 0, sizeof(data), data);
++      if (ctx->dummy_vertex_buffer)
++         pipe_buffer_write_nooverlap(&ctx->base, ctx->dummy_vertex_buffer, 0, sizeof(data), data);
++      if (ctx->dummy_surface_res) {
++         union pipe_color_union color = {0};
++         struct pipe_box box;
++         u_box_2d(0, 0, 1, 1, &box);
++         ctx->base.clear_texture(&ctx->base, ctx->dummy_surface_res, 0, &box, &color);
++      }
+       if (screen->info.have_EXT_color_write_enable)
+          reapply_color_write(ctx);
+ 
+@@ -6282,6 +6374,13 @@ zink_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
+       }
+    }
+    if (!is_copy_only) {
++      if (ctx->dummy_surface_res) {
++         screen->image_barrier(ctx, zink_resource(ctx->dummy_surface_res),
++            VK_IMAGE_LAYOUT_GENERAL,
++            VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
++            VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
++         ctx->di.fbfetch.imageView = ctx->dummy_surface->image_view;
++      }
+       for (unsigned i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
+          /* need to update these based on screen config for null descriptors */
+          for (unsigned j = 0; j < ARRAY_SIZE(ctx->di.t.ubos[i]); j++) {
+@@ -6293,6 +6392,8 @@ zink_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
+             }
+          }
+          for (unsigned j = 0; j < ARRAY_SIZE(ctx->di.textures[i]); j++) {
++            if (!screen->info.rb2_feats.nullDescriptor)
++               ctx->di.textures[i][j].sampler = ctx->dummy_sampler;
+             update_descriptor_state_sampler(ctx, i, j, NULL);
+             if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB)
+                ctx->di.db.tbos[i][j].sType = VK_STRUCTURE_TYPE_DESCRIPTOR_ADDRESS_INFO_EXT;
+diff --git a/src/gallium/drivers/zink/zink_draw.cpp b/src/gallium/drivers/zink/zink_draw.cpp
+index 734933330d37b709a2204dfc3ef377078f0fc55e..6ccd9e7a068ee76ec00709f38b9bea8f70d9dbd8 100644
+--- a/src/gallium/drivers/zink/zink_draw.cpp
++++ b/src/gallium/drivers/zink/zink_draw.cpp
+@@ -567,7 +567,7 @@ zink_draw(struct pipe_context *pctx,
+ 
+    ctx->was_line_loop = dinfo->was_line_loop;
+ 
+-   bool have_streamout = !!ctx->num_so_targets;
++   bool have_streamout = screen->info.have_EXT_transform_feedback && !!ctx->num_so_targets;
+    if (have_streamout) {
+       zink_emit_xfb_counter_barrier(ctx);
+       if (ctx->dirty_so_targets) {
+diff --git a/src/gallium/drivers/zink/zink_screen.c b/src/gallium/drivers/zink/zink_screen.c
+index 6f69474284f45bdc13a2bafb9768e0d30f0371e6..1ec5ef8a7a0efe4a9284d44f1a2930b69ab8d133 100644
+--- a/src/gallium/drivers/zink/zink_screen.c
++++ b/src/gallium/drivers/zink/zink_screen.c
+@@ -3572,11 +3572,6 @@ zink_internal_create_screen(const struct pipe_screen_config *config, int64_t dev
+       goto fail;
+    }
+ 
+-   if (!screen->info.rb2_feats.nullDescriptor) {
+-      mesa_loge("Zink requires the nullDescriptor feature of KHR/EXT robustness2.");
+-      goto fail;
+-   }
+-
+    if (zink_set_driver_strings(screen)) {
+       mesa_loge("ZINK: failed to set driver strings\n");
+       goto fail;
+@@ -3816,6 +3811,14 @@ zink_internal_create_screen(const struct pipe_screen_config *config, int64_t dev
+          }
+          can_db = false;
+       }
++      if (!screen->info.rb2_feats.nullDescriptor) {
++         if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
++            if (!screen->driver_name_is_inferred)
++               mesa_loge("Cannot use db descriptor mode without robustness2.nullDescriptor");
++            goto fail;
++         }
++         can_db = false;
++      }
+       if (ZINK_FBFETCH_DESCRIPTOR_SIZE < screen->info.db_props.inputAttachmentDescriptorSize) {
+          if (zink_descriptor_mode == ZINK_DESCRIPTOR_MODE_DB) {
+             if (!screen->driver_name_is_inferred)
+diff --git a/src/gallium/drivers/zink/zink_types.h b/src/gallium/drivers/zink/zink_types.h
+index ac37eb49595f72d64bf81d96da9d25a4e8a7ebba..346443459f3231be68cd98d6baa761af753b2bb2 100644
+--- a/src/gallium/drivers/zink/zink_types.h
++++ b/src/gallium/drivers/zink/zink_types.h
+@@ -1937,7 +1937,12 @@ struct zink_context {
+       uint64_t render_passes;
+    } hud;
+ 
++   struct pipe_resource *dummy_vertex_buffer;
+    struct pipe_resource *dummy_xfb_buffer;
++   struct pipe_resource *dummy_surface_res;
++   struct zink_surface *dummy_surface;
++   struct zink_buffer_view *dummy_bufferview;
++   VkSampler dummy_sampler;
+ 
+    unsigned buffer_rebind_counter;
+    unsigned image_rebind_counter;

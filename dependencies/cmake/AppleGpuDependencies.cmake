@@ -2,18 +2,24 @@
 
 include_guard(GLOBAL)
 
-# The Apple GPU product renders OpenGL with Mesa's Zink Gallium driver on the
-# KosmicKrisp Vulkan driver. The iOS Simulator has no Metal 4 device for
-# KosmicKrisp, so its prefix is the software variant: Mesa's llvmpipe
+# The Apple GPU product renders OpenGL with Mesa's Zink Gallium driver on
+# KosmicKrisp (macOS, Metal 4, with Venus) or MoltenVK (iOS device, Metal 3,
+# without Venus for iOS 18 compatibility). The iOS Simulator has no hardware
+# Vulkan device, so its prefix is the software variant: Mesa's llvmpipe
 # rasterizer (and softpipe) on the CPU, no Vulkan driver and no Venus. The
-# platform alone selects it; no cache option does.
+# platform alone selects the stack; no cache option does.
 set(_uml_apple_gpu_software FALSE)
+set(_uml_apple_gpu_has_venus FALSE)
+set(_uml_apple_gpu_vulkan_driver "")
 if(UML_APPLE_PLATFORM STREQUAL "macos")
     set(_uml_apple_gpu_default_prefix
         "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/macos-arm64")
+    set(_uml_apple_gpu_has_venus TRUE)
+    set(_uml_apple_gpu_vulkan_driver KosmicKrisp)
 elseif(UML_APPLE_PLATFORM STREQUAL "ios")
     set(_uml_apple_gpu_default_prefix
         "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-arm64")
+    set(_uml_apple_gpu_vulkan_driver MoltenVK)
 elseif(UML_APPLE_PLATFORM STREQUAL "ios-simulator")
     set(_uml_apple_gpu_default_prefix
         "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-simulator-arm64")
@@ -46,9 +52,12 @@ if(NOT _uml_apple_gpu_software)
     list(APPEND _uml_apple_gpu_inputs
         "${_uml_apple_gpu_include}/vulkan/vulkan.h"
         "${_uml_apple_gpu_include}/vulkan/vulkan_core.h"
-        "${PROJECT_SOURCE_DIR}/tools/rootfs/vulkan/patches/venus-protocol/series.tsv"
-        "${_uml_apple_gpu_frameworks}/KosmicKrisp.framework/KosmicKrisp"
-        "${_uml_apple_gpu_frameworks}/KosmicKrisp.framework/Modules/module.modulemap")
+        "${_uml_apple_gpu_frameworks}/${_uml_apple_gpu_vulkan_driver}.framework/${_uml_apple_gpu_vulkan_driver}"
+        "${_uml_apple_gpu_frameworks}/${_uml_apple_gpu_vulkan_driver}.framework/Modules/module.modulemap")
+    if(_uml_apple_gpu_has_venus)
+        list(APPEND _uml_apple_gpu_inputs
+            "${PROJECT_SOURCE_DIR}/tools/rootfs/vulkan/patches/venus-protocol/series.tsv")
+    endif()
 endif()
 foreach(_uml_apple_gpu_input IN LISTS _uml_apple_gpu_inputs)
     if(NOT EXISTS "${_uml_apple_gpu_input}")
@@ -94,13 +103,23 @@ add_library(UML::ThirdPartyEpoxy ALIAS uml_third_party_epoxy)
 set(_uml_apple_gpu_virgl_links
     UML::ThirdPartyEpoxy Threads::Threads "${_uml_apple_gpu_math}")
 if(NOT _uml_apple_gpu_software)
-    add_library(uml_third_party_kosmickrisp SHARED IMPORTED GLOBAL)
-    set_target_properties(uml_third_party_kosmickrisp PROPERTIES
-        IMPORTED_LOCATION
-            "${_uml_apple_gpu_frameworks}/KosmicKrisp.framework/KosmicKrisp"
-        INTERFACE_INCLUDE_DIRECTORIES "${_uml_apple_gpu_include}")
-    add_library(UML::ThirdPartyKosmicKrisp ALIAS uml_third_party_kosmickrisp)
-    list(APPEND _uml_apple_gpu_virgl_links UML::ThirdPartyKosmicKrisp)
+    if(_uml_apple_gpu_vulkan_driver STREQUAL "KosmicKrisp")
+        add_library(uml_third_party_kosmickrisp SHARED IMPORTED GLOBAL)
+        set_target_properties(uml_third_party_kosmickrisp PROPERTIES
+            IMPORTED_LOCATION
+                "${_uml_apple_gpu_frameworks}/KosmicKrisp.framework/KosmicKrisp"
+            INTERFACE_INCLUDE_DIRECTORIES "${_uml_apple_gpu_include}")
+        add_library(UML::ThirdPartyKosmicKrisp ALIAS uml_third_party_kosmickrisp)
+        list(APPEND _uml_apple_gpu_virgl_links UML::ThirdPartyKosmicKrisp)
+    else()
+        add_library(uml_third_party_moltenvk SHARED IMPORTED GLOBAL)
+        set_target_properties(uml_third_party_moltenvk PROPERTIES
+            IMPORTED_LOCATION
+                "${_uml_apple_gpu_frameworks}/MoltenVK.framework/MoltenVK"
+            INTERFACE_INCLUDE_DIRECTORIES "${_uml_apple_gpu_include}")
+        add_library(UML::ThirdPartyMoltenVK ALIAS uml_third_party_moltenvk)
+        list(APPEND _uml_apple_gpu_virgl_links UML::ThirdPartyMoltenVK)
+    endif()
 endif()
 add_library(uml_third_party_virglrenderer STATIC IMPORTED GLOBAL)
 set_target_properties(uml_third_party_virglrenderer PROPERTIES
@@ -132,13 +151,27 @@ set(UML_APPLE_GPU_FRAMEWORK_DIRECTORY
 set(UML_APPLE_GPU_GL_FRAMEWORK_NAMES
     "${_uml_apple_gl_frameworks}"
     CACHE INTERNAL "Packaged Apple host GL provider frameworks")
-if(_uml_apple_gpu_software)
-    set(UML_APPLE_GPU_KOSMICKRISP_FRAMEWORK ""
-        CACHE INTERNAL "Verified KosmicKrisp runtime framework")
-else()
+if(_uml_apple_gpu_vulkan_driver STREQUAL "KosmicKrisp")
     set(UML_APPLE_GPU_KOSMICKRISP_FRAMEWORK
         "${_uml_apple_gpu_frameworks}/KosmicKrisp.framework"
         CACHE INTERNAL "Verified KosmicKrisp runtime framework")
+else()
+    set(UML_APPLE_GPU_KOSMICKRISP_FRAMEWORK ""
+        CACHE INTERNAL "Verified KosmicKrisp runtime framework")
+endif()
+if(_uml_apple_gpu_vulkan_driver)
+    set(UML_APPLE_GPU_VULKAN_DRIVER_NAME "${_uml_apple_gpu_vulkan_driver}"
+        CACHE INTERNAL "Packaged Apple Vulkan driver framework name")
+    set(UML_APPLE_GPU_VULKAN_FRAMEWORK
+        "${_uml_apple_gpu_frameworks}/${_uml_apple_gpu_vulkan_driver}.framework"
+        CACHE INTERNAL "Verified packaged Apple Vulkan runtime framework")
+else()
+    set(UML_APPLE_GPU_VULKAN_DRIVER_NAME ""
+        CACHE INTERNAL "Packaged Apple Vulkan driver framework name")
+    set(UML_APPLE_GPU_VULKAN_FRAMEWORK ""
+        CACHE INTERNAL "Verified packaged Apple Vulkan runtime framework")
 endif()
 set(UML_GPU_SOFTWARE_RENDERER ${_uml_apple_gpu_software}
     CACHE INTERNAL "The host GL provider is a CPU rasterizer without Vulkan")
+set(UML_GPU_HAS_VENUS ${_uml_apple_gpu_has_venus}
+    CACHE INTERNAL "The host virglrenderer stack includes Venus over Vulkan")

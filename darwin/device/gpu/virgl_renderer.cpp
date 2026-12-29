@@ -104,7 +104,7 @@ FreedMemoryWatch guestFrees;
 std::mutex deviceMemoryReadMutex;
 bool deviceMemoryReadable;
 
-#if !UML_GPU_SOFTWARE_RENDERER
+#if UML_GPU_HAS_VENUS
 std::uint64_t deviceMemoryPoolUsage(void* data) noexcept
 {
     return static_cast<DeviceMemoryPool*>(data)->usage();
@@ -336,9 +336,10 @@ VirglRenderer::VirglRenderer()
          * onto renderer-owned sync threads, forbid that poll, and make Virgl
          * fence delivery asynchronous too.
          */
-#if UML_GPU_SOFTWARE_RENDERER
-        // The Simulator renderer serves Virgl only: it has no Vulkan driver,
-        // so there is no Venus, no render server and no device-memory pool.
+#if !UML_GPU_HAS_VENUS
+        // Builds without Venus (iOS Simulator software renderer and iOS 18
+        // device Metal 3 / MoltenVK hardware renderer) serve Virgl only, with
+        // no Venus render server and no KosmicKrisp device-memory pool hooks.
         const int rendererFlags = 0;
         deviceMemoryPool.reset();
         virgl_renderer_set_device_memory_pool(nullptr);
@@ -479,11 +480,15 @@ VirglRenderer::VirglRenderer()
         }
 #ifndef UML_APP_STORE_RUNTIME
         if (capabilityReportEnabled()) {
+#if UML_GPU_HAS_VENUS
             // vrend asks for 4.6 first, the core context this provider serves.
             reportContextProbe(provider_->probeContext(4, 6));
+#else
+            reportContextProbe(provider_->probeContext(3, 3));
+#endif
             reportCapset(virglCapsetId, capset(virglCapsetId));
             reportCapset(virgl2CapsetId, capset(virgl2CapsetId));
-#if !UML_GPU_SOFTWARE_RENDERER
+#if UML_GPU_HAS_VENUS
             reportCapset(venusCapsetId, capset(venusCapsetId));
 #endif
         }

@@ -164,7 +164,7 @@ jobs:
             .build/dependencies
             .build/kernel/artifacts
             .build/android/releases
-          key: macos-26-arm64-build-cache-${{ hashFiles('dependencies/manifest.tsv', 'android/lineage-24/metadata/accepted-release.env') }}
+          key: macos-26-arm64-build-cache-${{ hashFiles('dependencies/manifest.tsv', 'dependencies/moltenvk/archives.tsv', 'dependencies/patches/mesa/series.tsv', 'dependencies/platforms/ios-device-gpu-vulkan-arm64.tsv', 'android/lineage-24/metadata/accepted-release.env') }}
           restore-keys: |
             macos-26-arm64-build-cache-
 

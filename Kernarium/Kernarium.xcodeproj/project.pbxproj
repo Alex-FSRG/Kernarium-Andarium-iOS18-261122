@@ -64,7 +64,7 @@
 		A10000000000000000000015 /* KRuntime_Android_6_18_4K.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KRuntime_Android_6_18_4K.xcframework; path = "../.build/kernarium-xcframeworks/KRuntime_Android_6_18_4K.xcframework"; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000016 /* GPTFDisk.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = GPTFDisk.xcframework; path = "../.build/kernarium-xcframeworks/GPTFDisk.xcframework"; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000017 /* LibZstd.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = LibZstd.xcframework; path = "../.build/kernarium-xcframeworks/LibZstd.xcframework"; sourceTree = SOURCE_ROOT; };
-		A10000000000000000000019 /* KosmicKrisp.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KosmicKrisp.xcframework; path = "../.build/kernarium-xcframeworks/KosmicKrisp.xcframework"; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000019 /* MoltenVK.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MoltenVK.xcframework; path = "../.build/kernarium-xcframeworks/MoltenVK.xcframework"; sourceTree = SOURCE_ROOT; };
 		A1000000000000000000001A /* HostBattery.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = HostBattery.xcframework; path = "../.build/kernarium-xcframeworks/HostBattery.xcframework"; sourceTree = SOURCE_ROOT; };
 		A1000000000000000000001B /* HostVideoEncoder.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = HostVideoEncoder.xcframework; path = "../.build/kernarium-xcframeworks/HostVideoEncoder.xcframework"; sourceTree = SOURCE_ROOT; };
 		C30000000000000000000001 /* KernariumAutomation.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KernariumAutomation.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -172,7 +172,7 @@
 				A10000000000000000000015 /* KRuntime_Android_6_18_4K.xcframework */,
 				A10000000000000000000012 /* MesaEGL.xcframework */,
 				A10000000000000000000013 /* MesaGallium.xcframework */,
-				A10000000000000000000019 /* KosmicKrisp.xcframework */,
+				A10000000000000000000019 /* MoltenVK.xcframework */,
 				A1000000000000000000001A /* HostBattery.xcframework */,
 				A1000000000000000000001B /* HostVideoEncoder.xcframework */,
 			);
@@ -200,7 +200,7 @@
 				8AF5E8CC302C966200B19616 /* Frameworks */,
 				8AF5E8CD302C966200B19616 /* Resources */,
 				A10000000000000000000020 /* Embed Frameworks */,
-				A10000000000000000000040 /* Embed KosmicKrisp (device only) */,
+				A10000000000000000000040 /* Embed MoltenVK (device only) */,
 			);
 			buildRules = (
 			);
@@ -376,7 +376,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		A10000000000000000000040 /* Embed KosmicKrisp (device only) */ = {
+		A10000000000000000000040 /* Embed MoltenVK (device only) */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -386,14 +386,14 @@
 			);
 			inputPaths = (
 			);
-			name = "Embed KosmicKrisp (device only)";
+			name = "Embed MoltenVK (device only)";
 			outputFileListPaths = (
 			);
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$SRCROOT/scripts/embed-device-framework.sh\" \"$SRCROOT/../.build/kernarium-xcframeworks/KosmicKrisp.xcframework\"\n";
+			shellScript = "\"$SRCROOT/scripts/embed-device-framework.sh\" \"$SRCROOT/../.build/kernarium-xcframeworks/MoltenVK.xcframework\"\n";
 		};
 		A10000000000000000000041 /* Check Mac run location */ = {
 			isa = PBXShellScriptBuildPhase;

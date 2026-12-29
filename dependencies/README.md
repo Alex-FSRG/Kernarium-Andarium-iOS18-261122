@@ -30,11 +30,13 @@ script below; per-platform contracts are under [`platforms/`](platforms).
 - `macos`: non-graphics static host libraries at
   `.build/dependencies/macos-arm64-27`. It also carries FEXCore for the
   macOS-only x86-64 JIT (no iOS product names it) and libslirp.
-- `apple-gpu-vulkan-experiment`: the macOS and iOS device builds, where Mesa
-  supplies the KosmicKrisp Vulkan driver and the Zink Gallium OpenGL driver on
-  top of virglrenderer, libepoxy and the Venus protocol; and the iOS Simulator
-  build, a software variant with no Vulkan, Venus or KosmicKrisp whose Mesa
-  renders on the CPU (see
+- `apple-gpu-vulkan-experiment`: the macOS build, where Mesa supplies the
+  KosmicKrisp Vulkan driver (Metal 4) and the Zink Gallium OpenGL driver on top
+  of virglrenderer, libepoxy and the Venus protocol; the iOS device build,
+  where Mesa Zink renders over SHA-256-verified MoltenVK (Metal 3,
+  `dependencies/moltenvk/archives.tsv`) for iOS 18 compatibility without Venus;
+  and the iOS Simulator build, a software variant with no Vulkan driver or
+  Venus whose Mesa renders on the CPU (see
   [`../docs/graphics.md`](../docs/graphics.md#ios-simulator-software-renderer)).
   A prefix's `gl_provider` contract field names the one host GL provider it
   carries. New prefixes carry matching dSYMs under `dSYMs/`; iOS framework

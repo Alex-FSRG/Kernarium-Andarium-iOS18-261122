@@ -506,8 +506,8 @@ struct AppEntry {
         )
     }
 
-    /// The guest is drawn with Metal 4 (the A14 and later). The Simulator
-    /// draws it with the CPU and has no Metal 4 device, so it always can.
+    /// The guest is drawn with Metal 3+ (Apple7 / A14 and later) via MoltenVK
+    /// on iOS 18+. The Simulator draws it with the CPU, so it always can.
     static func drawsGuestGraphics() -> Bool {
         #if targetEnvironment(simulator)
         return true

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Prebuilt iOS arm64 MoltenVK release for dependencies/build-apple-gpu.sh
+# --platform ios. iOS 18 exposes Metal 3 without Metal 4 (KosmicKrisp), so the
+# iOS device GPU stack renders Mesa Zink on MoltenVK over Metal 3.
+name	url	sha256
+MoltenVK-ios.tar	https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-ios.tar	b5d947b1660e6e9fed40b9cd2387e160aaab9e80b775c0cef7e14059405178c1

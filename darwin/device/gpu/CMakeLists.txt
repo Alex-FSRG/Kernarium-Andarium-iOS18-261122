@@ -6,11 +6,14 @@ function(uml_configure_gpu_component target)
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/darwin/device/vhost_user
         ${PROJECT_SOURCE_DIR}/kernel/common/gpu)
-    # Whether the host GL provider is a CPU rasterizer without Vulkan: the
-    # iOS Simulator's. The product's prefix decides it, so every component of
-    # one configuration, test variants included, agrees.
+    # Whether the host GL provider is a CPU rasterizer without Vulkan (the iOS
+    # Simulator's) and whether virglrenderer carries Venus over Vulkan (macOS
+    # KosmicKrisp; iOS device uses MoltenVK over Metal 3 for Virgl without
+    # Venus). The product's prefix decides both, so every component of one
+    # configuration, test variants included, agrees.
     target_compile_definitions(${target} PRIVATE
-        UML_GPU_SOFTWARE_RENDERER=$<BOOL:${UML_GPU_SOFTWARE_RENDERER}>)
+        UML_GPU_SOFTWARE_RENDERER=$<BOOL:${UML_GPU_SOFTWARE_RENDERER}>
+        UML_GPU_HAS_VENUS=$<BOOL:${UML_GPU_HAS_VENUS}>)
 endfunction()
 
 # Keep the renderer, display, protocol device, transport, and in-process

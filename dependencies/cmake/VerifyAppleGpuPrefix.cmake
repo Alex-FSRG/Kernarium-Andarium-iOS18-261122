@@ -31,10 +31,18 @@ else()
     message(FATAL_ERROR "Unsupported Apple GPU platform: ${PLATFORM}")
 endif()
 set(_deployment_target 18.0)
-if(PLATFORM STREQUAL "ios-simulator")
+set(_software FALSE)
+set(_moltenvk FALSE)
+set(_has_venus FALSE)
+set(_vulkan_driver "")
+if(PLATFORM STREQUAL "macos")
+    set(_has_venus TRUE)
+    set(_vulkan_driver KosmicKrisp)
+elseif(PLATFORM STREQUAL "ios")
+    set(_moltenvk TRUE)
+    set(_vulkan_driver MoltenVK)
+elseif(PLATFORM STREQUAL "ios-simulator")
     set(_software TRUE)
-else()
-    set(_software FALSE)
 endif()
 
 if(NOT IS_DIRECTORY "${PREFIX}" OR IS_SYMLINK "${PREFIX}")
@@ -63,6 +71,11 @@ if(_software)
         LABEL "Apple GPU LLVM"
         SOURCE "${SOURCE_ROOT}/dependencies/llvm/archives.tsv"
         INSTALLED "${PREFIX}/share/uml-dependencies/llvm-archives.tsv")
+elseif(_moltenvk)
+    uml_verify_provenance_copy(
+        LABEL "Apple GPU MoltenVK"
+        SOURCE "${SOURCE_ROOT}/dependencies/moltenvk/archives.tsv"
+        INSTALLED "${PREFIX}/share/uml-dependencies/moltenvk-archives.tsv")
 endif()
 
 uml_verify_dependency_manifest_product(
@@ -100,8 +113,8 @@ file(GLOB _frameworks RELATIVE "${PREFIX}/Frameworks"
     "${PREFIX}/Frameworks/*")
 list(SORT _frameworks)
 set(_expected_frameworks MesaEGL.framework MesaGallium.framework)
-if(NOT _software)
-    list(APPEND _expected_frameworks KosmicKrisp.framework)
+if(_vulkan_driver)
+    list(APPEND _expected_frameworks "${_vulkan_driver}.framework")
 endif()
 list(SORT _expected_frameworks)
 if(NOT _frameworks STREQUAL _expected_frameworks)
@@ -134,19 +147,23 @@ if(IS_DIRECTORY "${PREFIX}/dSYMs")
         endif()
         # dsymutil exits 0 for a binary built without debug information and
         # writes a dSYM with the binary's UUID and no compile unit, so the UUID
-        # alone does not show that the symbols are any use.
-        execute_process(COMMAND xcrun otool -l
-            "${PREFIX}/dSYMs/${_framework}.dSYM/Contents/Resources/DWARF/${_name}"
-            RESULT_VARIABLE _sections_status OUTPUT_VARIABLE _sections_output
-            ERROR_QUIET TIMEOUT 60)
-        if(NOT _sections_status EQUAL 0)
-            message(FATAL_ERROR "Cannot read the debug symbols of ${_framework}")
-        endif()
-        if(NOT _sections_output MATCHES
-           "sectname __debug_info\n[ ]*segname __DWARF\n[ ]*addr 0x[0-9A-Fa-f]+\n[ ]*size 0x([0-9A-Fa-f]+)\n"
-           OR NOT "${CMAKE_MATCH_1}" MATCHES "[1-9A-Fa-f]")
-            message(FATAL_ERROR
-                "${_framework} debug symbols carry no debug information")
+        # alone does not show that the symbols are any use. Prebuilt MoltenVK
+        # ships stripped without DWARF, so only its UUID-matched identity dSYM
+        # is expected; locally compiled frameworks must carry __debug_info.
+        if(NOT _name STREQUAL "MoltenVK")
+            execute_process(COMMAND xcrun otool -l
+                "${PREFIX}/dSYMs/${_framework}.dSYM/Contents/Resources/DWARF/${_name}"
+                RESULT_VARIABLE _sections_status OUTPUT_VARIABLE _sections_output
+                ERROR_QUIET TIMEOUT 60)
+            if(NOT _sections_status EQUAL 0)
+                message(FATAL_ERROR "Cannot read the debug symbols of ${_framework}")
+            endif()
+            if(NOT _sections_output MATCHES
+               "sectname __debug_info\n[ ]*segname __DWARF\n[ ]*addr 0x[0-9A-Fa-f]+\n[ ]*size 0x([0-9A-Fa-f]+)\n"
+               OR NOT "${CMAKE_MATCH_1}" MATCHES "[1-9A-Fa-f]")
+                message(FATAL_ERROR
+                    "${_framework} debug symbols carry no debug information")
+            endif()
         endif()
     endforeach()
     list(SORT _symbols)
@@ -185,6 +202,8 @@ set(_expected_provenance
     manifest.tsv "${_platform_contract}" source-trees.tsv build-receipt.tsv)
 if(_software)
     list(APPEND _expected_provenance llvm-archives.tsv)
+elseif(_moltenvk)
+    list(APPEND _expected_provenance moltenvk-archives.tsv)
 endif()
 list(SORT _expected_provenance)
 if(NOT _installed_provenance STREQUAL _expected_provenance)
@@ -198,7 +217,7 @@ file(STRINGS "${_receipt}" _receipt_rows)
 set(_receipt_fields
     format product platform sdk_name sdk_version sdk_path compiler
     built_at_utc)
-if(NOT _software)
+if(_has_venus)
     list(APPEND _receipt_fields venus_protocol_generated_sha256)
 endif()
 # A row is a field and its value, with no list separator in either. Each field
@@ -234,7 +253,7 @@ endfunction()
 _receipt_expect(format 2)
 _receipt_expect(product apple-gpu-vulkan-experiment)
 _receipt_expect(platform "${PLATFORM}")
-if(NOT _software)
+if(_has_venus)
     string(LENGTH "${_receipt_value_venus_protocol_generated_sha256}" _length)
     if(NOT _receipt_value_venus_protocol_generated_sha256 MATCHES "^[0-9a-f]+$" OR
        NOT _length EQUAL 64)
@@ -257,9 +276,9 @@ foreach(_framework IN LISTS _gl_frameworks)
     list(APPEND _framework_binaries
         "${PREFIX}/Frameworks/${_framework}.framework/${_framework}")
 endforeach()
-if(NOT _software)
+if(_vulkan_driver)
     list(APPEND _framework_binaries
-        "${PREFIX}/Frameworks/KosmicKrisp.framework/KosmicKrisp")
+        "${PREFIX}/Frameworks/${_vulkan_driver}.framework/${_vulkan_driver}")
 endif()
 set(_required
     ${_static_archives}
@@ -272,12 +291,12 @@ foreach(_framework IN LISTS _gl_frameworks)
     list(APPEND _required
         "${PREFIX}/Frameworks/${_framework}.framework/Info.plist")
 endforeach()
-if(NOT _software)
+if(_vulkan_driver)
     list(APPEND _required
         "${PREFIX}/include/vulkan/vulkan.h"
-        "${PREFIX}/Frameworks/KosmicKrisp.framework/Info.plist"
-        "${PREFIX}/Frameworks/KosmicKrisp.framework/Headers/KosmicKrisp.h"
-        "${PREFIX}/Frameworks/KosmicKrisp.framework/Modules/module.modulemap")
+        "${PREFIX}/Frameworks/${_vulkan_driver}.framework/Info.plist"
+        "${PREFIX}/Frameworks/${_vulkan_driver}.framework/Headers/${_vulkan_driver}.h"
+        "${PREFIX}/Frameworks/${_vulkan_driver}.framework/Modules/module.modulemap")
 endif()
 uml_require_prefix_files(LABEL "Apple GPU" FILES ${_required})
 
@@ -295,7 +314,7 @@ foreach(_archive IN LISTS _static_archives)
     # code at run time (venus_dynamic_loading=disabled in the platform
     # contract). libepoxy may dlopen: its Apple topic opens only the packaged
     # @rpath/MesaEGL.framework/MesaEGL and resolves GL through EGL.
-    if(_archive_name STREQUAL "libvirglrenderer.a" AND NOT _software)
+    if(_archive_name STREQUAL "libvirglrenderer.a" AND _has_venus)
         if(NOT _archive_undefined_symbols MATCHES "_vkGetInstanceProcAddr")
             message(FATAL_ERROR
                 "${_archive} does not directly reference vkGetInstanceProcAddr")
@@ -318,8 +337,14 @@ foreach(_archive IN LISTS _static_archives)
 endforeach()
 
 foreach(_binary IN LISTS _static_archives _framework_binaries)
+    set(_binary_minos "${_deployment_target}")
+    if(_moltenvk AND _binary STREQUAL "${PREFIX}/Frameworks/MoltenVK.framework/MoltenVK")
+        # Official KhronosGroup MoltenVK-ios.tar targets iOS 15.0, which is
+        # binary-compatible with our iOS 18.0 deployment floor.
+        set(_binary_minos 15.0)
+    endif()
     uml_verify_apple_binary(PATH "${_binary}"
-        PLATFORM ${_mach_platform} MINOS ${_deployment_target}
+        PLATFORM ${_mach_platform} MINOS ${_binary_minos}
         LIPO "${_tool_lipo}" OTOOL "${_tool_otool}")
 endforeach()
 
@@ -414,7 +439,7 @@ foreach(_framework IN LISTS _gl_frameworks)
     elseif(_software)
         set(_next)
     else()
-        set(_next KosmicKrisp)
+        set(_next "${_vulkan_driver}")
     endif()
     set(_next_dependency)
     if(_next)
@@ -491,30 +516,44 @@ foreach(_framework IN LISTS _gl_frameworks)
     endif()
 endforeach()
 
-if(NOT _software)
-    set(_binary "${PREFIX}/Frameworks/KosmicKrisp.framework/KosmicKrisp")
-    _verify_framework(KosmicKrisp SYSTEM "Metal|QuartzCore")
+if(_vulkan_driver)
+    set(_binary
+        "${PREFIX}/Frameworks/${_vulkan_driver}.framework/${_vulkan_driver}")
+    if(_moltenvk)
+        _verify_framework(MoltenVK
+            SYSTEM "CoreFoundation|CoreGraphics|Foundation|IOKit|IOSurface|Metal|QuartzCore|UIKit")
+    else()
+        _verify_framework(KosmicKrisp SYSTEM "Metal|QuartzCore")
+    endif()
     execute_process(COMMAND "${_tool_nm}" -gU "${_binary}"
         RESULT_VARIABLE _export_status OUTPUT_VARIABLE _exports)
     if(NOT _export_status EQUAL 0 OR
        NOT _exports MATCHES "[ \t]_vkGetInstanceProcAddr([ \t\n]|$)")
         message(FATAL_ERROR
-            "KosmicKrisp.framework does not export vkGetInstanceProcAddr")
+            "${_vulkan_driver}.framework does not export vkGetInstanceProcAddr")
     endif()
     execute_process(COMMAND "${_tool_nm}" -u "${_binary}"
         RESULT_VARIABLE _undefined_status OUTPUT_VARIABLE _undefined_symbols)
-    if(NOT _undefined_status EQUAL 0 OR
-       _undefined_symbols MATCHES "(^|\n)_(dlopen|dlsym)(\n|$)")
-        message(FATAL_ERROR
-            "KosmicKrisp.framework contains a dynamic-loader fallback")
+    if(_moltenvk)
+        if(NOT _undefined_status EQUAL 0 OR
+           _undefined_symbols MATCHES "(^|\n)_dlopen(\n|$)")
+            message(FATAL_ERROR
+                "MoltenVK.framework contains a dynamic-loader fallback")
+        endif()
+    else()
+        if(NOT _undefined_status EQUAL 0 OR
+           _undefined_symbols MATCHES "(^|\n)_(dlopen|dlsym)(\n|$)")
+            message(FATAL_ERROR
+                "KosmicKrisp.framework contains a dynamic-loader fallback")
+        endif()
     endif()
     file(READ
-        "${PREFIX}/Frameworks/KosmicKrisp.framework/Modules/module.modulemap"
+        "${PREFIX}/Frameworks/${_vulkan_driver}.framework/Modules/module.modulemap"
         _module_map)
-    if(NOT _module_map MATCHES "framework module KosmicKrisp" OR
-       NOT _module_map MATCHES "umbrella header \"KosmicKrisp.h\"")
+    if(NOT _module_map MATCHES "framework module ${_vulkan_driver}" OR
+       NOT _module_map MATCHES "umbrella header \"${_vulkan_driver}\\.h\"")
         message(FATAL_ERROR
-            "KosmicKrisp.framework has an invalid module map")
+            "${_vulkan_driver}.framework has an invalid module map")
     endif()
 endif()
 

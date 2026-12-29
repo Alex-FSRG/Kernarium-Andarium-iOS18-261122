@@ -1,16 +1,17 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Build the Apple GPU product -- Mesa (Zink on KosmicKrisp), libepoxy and
-# virglrenderer -- from sources authenticated by dependencies/prepare.sh.
+# Build the Apple GPU product -- Mesa Zink on KosmicKrisp (macOS) or MoltenVK
+# (iOS device, Metal 3), libepoxy and virglrenderer -- from sources
+# authenticated by dependencies/prepare.sh.
 #
 # The ios-simulator platform is the product's software variant: the iOS
-# Simulator has no Metal 4 device, so KosmicKrisp cannot run there. It builds
-# the same pinned Mesa, libepoxy and virglrenderer as CPU rasterizers
-# (MESA_SOFTWARE_DRIVERS) with no Vulkan driver and no Venus. llvmpipe, the
-# fast one, JITs through LLVM, which dependencies/build-apple-gpu-llvm.sh
-# builds from its authenticated source archive and Mesa links statically; the
-# macOS and iOS device builds neither build nor link it.
+# Simulator has no hardware Vulkan device, so it builds the same pinned Mesa,
+# libepoxy and virglrenderer as CPU rasterizers (MESA_SOFTWARE_DRIVERS) with no
+# Vulkan driver and no Venus. llvmpipe, the fast one, JITs through LLVM, which
+# dependencies/build-apple-gpu-llvm.sh builds from its authenticated source
+# archive and Mesa links statically; the macOS and iOS device builds neither
+# build nor link it.
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -19,6 +20,7 @@ SOURCE_ROOT=${UML_DEPENDENCY_SOURCE_ROOT:-"$ROOT_DIR/external/sources"}
 VERIFY_SCRIPT="$ROOT_DIR/dependencies/cmake/VerifyAppleGpuPrefix.cmake"
 CACHE_ROOT=${UML_DEPENDENCY_CACHE:-"$ROOT_DIR/.build/dependency-cache"}
 LLVM_ARCHIVE_MANIFEST="$ROOT_DIR/dependencies/llvm/archives.tsv"
+MOLTENVK_ARCHIVE_MANIFEST="$ROOT_DIR/dependencies/moltenvk/archives.tsv"
 PREFIX=${UML_APPLE_GPU_DEPENDENCY_PREFIX:-}
 WORK_ROOT=${UML_APPLE_GPU_DEPENDENCY_BUILD_ROOT:-}
 JOBS=${UML_APPLE_GPU_DEPENDENCY_JOBS:-8}
@@ -111,8 +113,11 @@ MACOS_DEPLOYMENT_TARGET=${UML_MACOS_DEPLOYMENT_TARGET:-15.0}
 DEPLOYMENT_TARGET=$MACOS_DEPLOYMENT_TARGET
 
 # The software variant has no Vulkan driver, no Venus protocol and no render
-# server; the other platforms render on KosmicKrisp.
+# server; macOS renders on KosmicKrisp with Venus (Metal 4); iOS device renders
+# Mesa Zink on MoltenVK over Metal 3 (iOS 18 compatibility) without Venus.
 SOFTWARE=0
+USE_MOLTENVK=0
+ENABLE_VENUS=1
 MESA_SOFTWARE_DRIVERS=
 case "$PLATFORM" in
 macos)
@@ -134,6 +139,8 @@ ios)
 	CONTRACT_NAME=ios-device-gpu-vulkan-arm64.tsv
 	MINIMUM_OS_KEY=MinimumOSVersion
 	PREFIX_PLATFORM=ios-device-arm64
+	USE_MOLTENVK=1
+	ENABLE_VENUS=0
 	;;
 ios-simulator)
 	SDK_NAME=iphonesimulator
@@ -145,6 +152,7 @@ ios-simulator)
 	MINIMUM_OS_KEY=MinimumOSVersion
 	PREFIX_PLATFORM=ios-simulator-arm64
 	SOFTWARE=1
+	ENABLE_VENUS=0
 	# The Gallium drivers the Simulator's host GL provider renders with: Mesa
 	# prefers llvmpipe, and GALLIUM_DRIVER=softpipe selects the interpreter
 	# that needs no JIT. The list is also the contract's gl_provider.
@@ -209,6 +217,7 @@ fi
 "$ROOT_DIR/dependencies/prepare.sh" --product "$PRODUCT" \
 	--root "$SOURCE_ROOT" --verify
 LLVM_ARCHIVE=
+MOLTENVK_ARCHIVE=
 if [ "$SOFTWARE" -eq 1 ]; then
 	"$ROOT_DIR/dependencies/prepare.sh" --archive-manifest \
 		"$LLVM_ARCHIVE_MANIFEST" --cache "$CACHE_ROOT" --verify
@@ -217,6 +226,14 @@ if [ "$SOFTWARE" -eq 1 ]; then
 		{ print $3 "-" $1 }' "$LLVM_ARCHIVE_MANIFEST")
 	[ -n "$LLVM_ARCHIVE" ] || fail "no LLVM archive in $LLVM_ARCHIVE_MANIFEST"
 	LLVM_ARCHIVE="$CACHE_ROOT/archives/$LLVM_ARCHIVE"
+elif [ "$USE_MOLTENVK" -eq 1 ]; then
+	"$ROOT_DIR/dependencies/prepare.sh" --archive-manifest \
+		"$MOLTENVK_ARCHIVE_MANIFEST" --cache "$CACHE_ROOT" --verify
+	CACHE_ROOT=$(CDPATH= cd -- "$CACHE_ROOT" && pwd -P)
+	MOLTENVK_ARCHIVE=$(awk -F '\t' '$1 != "name" && $0 !~ /^#/ \
+		{ print $3 "-" $1 }' "$MOLTENVK_ARCHIVE_MANIFEST")
+	[ -n "$MOLTENVK_ARCHIVE" ] || fail "no MoltenVK archive in $MOLTENVK_ARCHIVE_MANIFEST"
+	MOLTENVK_ARCHIVE="$CACHE_ROOT/archives/$MOLTENVK_ARCHIVE"
 fi
 SOURCE_ROOT=$(CDPATH= cd -- "$SOURCE_ROOT" && pwd -P)
 EPOXY_SOURCE="$SOURCE_ROOT/libepoxy"
@@ -478,7 +495,7 @@ case $MESA_BISON_VERSION in
 *) fail "Mesa requires Bison 3.x or newer; found $MESA_BISON_VERSION at $MESA_BISON" ;;
 esac
 VENUS_PROTOCOL_GENERATED_SHA256=
-if [ "$SOFTWARE" -eq 0 ]; then
+if [ "$ENABLE_VENUS" -eq 1 ]; then
 	# The protocol producer runs out of tree against authenticated source, so
 	# its Git banner records the real prepared topic rather than an outer repo.
 	VENUS_PROTOCOL_BUILD="$BUILDS/venus-protocol"
@@ -507,7 +524,7 @@ fi
 # meson refuses -- so a cross build installs them from a native pass first and
 # then asks for them with -Dprecomp-compiler=system.
 MESA_PRECOMP_ARGS=
-if [ "$CROSS_BUILD" -eq 1 ] && [ "$SOFTWARE" -eq 0 ]; then
+if [ "$CROSS_BUILD" -eq 1 ] && [ "$SOFTWARE" -eq 0 ] && [ "$USE_MOLTENVK" -eq 0 ]; then
 	MESA_TOOLS_BUILD="$BUILDS/Mesa-tools"
 	MESA_TOOLS_STAGE="$BUILDS/Mesa-tools-stage"
 	mkdir -p -- "$MESA_TOOLS_STAGE"
@@ -538,7 +555,8 @@ if [ "$CROSS_BUILD" -eq 1 ] && [ "$SOFTWARE" -eq 0 ]; then
 	MESA_PRECOMP_ARGS=-Dprecomp-compiler=system
 fi
 
-if [ "$SOFTWARE" -eq 0 ]; then
+MOLTENVK_HEADERS_DIR=
+if [ "$SOFTWARE" -eq 0 ] && [ "$USE_MOLTENVK" -eq 0 ]; then
 	mesa_setup "$MESA_TOOL_PATH" \
 		"$MESON" setup "$MESA_BUILD" "$SOURCES/Mesa" \
 			--prefix "$NO_HOST_PREFIX" --libdir lib --buildtype release \
@@ -568,15 +586,38 @@ if [ "$SOFTWARE" -eq 0 ]; then
 	install_framework KosmicKrisp "$KOSMICKRISP_BINARY" \
 		org.linux-um-darwin.KosmicKrisp "$MESA_VERSION"
 	KOSMICKRISP_FRAMEWORK_BINARY="$STAGE/Frameworks/KosmicKrisp.framework/KosmicKrisp"
+elif [ "$USE_MOLTENVK" -eq 1 ]; then
+	MOLTENVK_UNPACK="$TEMP_ROOT/moltenvk-unpack"
+	mkdir -p -- "$MOLTENVK_UNPACK"
+	tar -xf "$MOLTENVK_ARCHIVE" -C "$MOLTENVK_UNPACK"
+	MOLTENVK_BINARY="$MOLTENVK_UNPACK/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework/MoltenVK"
+	[ -f "$MOLTENVK_BINARY" ] ||
+		fail "MoltenVK archive does not contain ios-arm64 MoltenVK.framework"
+	MOLTENVK_INCLUDE_SRC="$MOLTENVK_UNPACK/MoltenVK/MoltenVK/include/MoltenVK"
+	[ -d "$MOLTENVK_INCLUDE_SRC" ] ||
+		fail "MoltenVK archive does not contain MoltenVK C headers"
+	# Stage only MoltenVK/*.h (not vulkan/*.h) so Zink compiles against Mesa's
+	# Vulkan 1.4.363 headers while enabling MoltenVK-specific workarounds.
+	MOLTENVK_HEADERS_DIR="$TEMP_ROOT/moltenvk-headers"
+	mkdir -p -- "$MOLTENVK_HEADERS_DIR/MoltenVK/include/MoltenVK"
+	$RSYNC -a "$MOLTENVK_INCLUDE_SRC/" \
+		"$MOLTENVK_HEADERS_DIR/MoltenVK/include/MoltenVK/"
+	mkdir -p -- "$STAGE/include/vulkan" "$STAGE/include/vk_video"
+	$RSYNC -a "$VULKAN_HEADERS_SOURCE/include/vulkan/" "$STAGE/include/vulkan/"
+	$RSYNC -a "$VULKAN_HEADERS_SOURCE/include/vk_video/" "$STAGE/include/vk_video/"
+	install_framework MoltenVK "$MOLTENVK_BINARY" \
+		org.linux-um-darwin.MoltenVK 1.4.2
 fi
 
 # Mesa's OpenGL stack is a second configuration of the same authenticated
-# source: Zink renders desktop OpenGL 4.6 core on the packaged Vulkan
-# driver, and libEGL exposes it through the surfaceless platform. The
-# software variant renders on the CPU instead: llvmpipe JITs through LLVM,
-# which Mesa links statically, so the prefix carries no LLVM file, and softpipe
-# interprets without one.
-if [ "$SOFTWARE" -eq 0 ]; then
+# source: Zink renders desktop OpenGL on the packaged Vulkan driver, and libEGL
+# exposes it through the surfaceless platform. The software variant renders on
+# the CPU instead: llvmpipe JITs through LLVM, which Mesa links statically, so
+# the prefix carries no LLVM file, and softpipe interprets without one.
+if [ "$USE_MOLTENVK" -eq 1 ]; then
+	MESA_GL_DRIVER_ARGS="-Dgallium-drivers=zink -Dmoltenvk-dir=$MOLTENVK_HEADERS_DIR -Dzink-vulkan-library-file=$STAGE/Frameworks/MoltenVK.framework/MoltenVK"
+	MESA_LLVM_ARGS="-Dllvm=disabled"
+elif [ "$SOFTWARE" -eq 0 ]; then
 	MESA_GL_DRIVER_ARGS="-Dgallium-drivers=zink -Dzink-vulkan-library-file=$STAGE/Frameworks/KosmicKrisp.framework/KosmicKrisp"
 	MESA_LLVM_ARGS="-Dllvm=disabled"
 else
@@ -680,7 +721,7 @@ set -- \
 	-Ddefault_library=static -Dtests=false \
 	-Dcheck-gl-errors=false -Dvideo=false \
 	-Dplatforms=egl
-if [ "$SOFTWARE" -eq 0 ]; then
+if [ "$ENABLE_VENUS" -eq 1 ]; then
 	set -- "$@" \
 		-Drender-server-mode=thread \
 		-Dvenus=true -Dvulkan-dload=false -Dvulkan-preload=false \
@@ -716,23 +757,30 @@ fi
 
 
 if [ "$SOFTWARE" -eq 0 ]; then
-	KOSMICKRISP_FRAMEWORK="$STAGE/Frameworks/KosmicKrisp.framework"
-	mkdir -p -- "$KOSMICKRISP_FRAMEWORK/Headers/vulkan" \
-		"$KOSMICKRISP_FRAMEWORK/Headers/vk_video" \
-		"$KOSMICKRISP_FRAMEWORK/Modules"
+	if [ "$USE_MOLTENVK" -eq 1 ]; then
+		VULKAN_FRAMEWORK_NAME=MoltenVK
+		VULKAN_FRAMEWORK_GUARD=UML_MOLTENVK_FRAMEWORK_H
+	else
+		VULKAN_FRAMEWORK_NAME=KosmicKrisp
+		VULKAN_FRAMEWORK_GUARD=UML_KOSMICKRISP_FRAMEWORK_H
+	fi
+	VULKAN_FRAMEWORK="$STAGE/Frameworks/$VULKAN_FRAMEWORK_NAME.framework"
+	mkdir -p -- "$VULKAN_FRAMEWORK/Headers/vulkan" \
+		"$VULKAN_FRAMEWORK/Headers/vk_video" \
+		"$VULKAN_FRAMEWORK/Modules"
 	$RSYNC -a "$STAGE/include/vulkan/" \
-		"$KOSMICKRISP_FRAMEWORK/Headers/vulkan/"
+		"$VULKAN_FRAMEWORK/Headers/vulkan/"
 	$RSYNC -a "$STAGE/include/vk_video/" \
-		"$KOSMICKRISP_FRAMEWORK/Headers/vk_video/"
-	cat > "$KOSMICKRISP_FRAMEWORK/Headers/KosmicKrisp.h" <<'EOF'
-#ifndef UML_KOSMICKRISP_FRAMEWORK_H
-#define UML_KOSMICKRISP_FRAMEWORK_H
+		"$VULKAN_FRAMEWORK/Headers/vk_video/"
+	cat > "$VULKAN_FRAMEWORK/Headers/$VULKAN_FRAMEWORK_NAME.h" <<EOF
+#ifndef $VULKAN_FRAMEWORK_GUARD
+#define $VULKAN_FRAMEWORK_GUARD
 #include <vulkan/vulkan.h>
 #endif
 EOF
-	cat > "$KOSMICKRISP_FRAMEWORK/Modules/module.modulemap" <<'EOF'
-framework module KosmicKrisp {
-    umbrella header "KosmicKrisp.h"
+	cat > "$VULKAN_FRAMEWORK/Modules/module.modulemap" <<EOF
+framework module $VULKAN_FRAMEWORK_NAME {
+    umbrella header "$VULKAN_FRAMEWORK_NAME.h"
     export *
     module * { export * }
 }
@@ -771,7 +819,7 @@ BUILD_TIMESTAMP=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 	printf 'sdk_path\t%s\n' "$SDK_ROOT"
 	printf 'compiler\t%s\n' "$COMPILER_VERSION"
 	printf 'built_at_utc\t%s\n' "$BUILD_TIMESTAMP"
-	if [ "$SOFTWARE" -eq 0 ]; then
+	if [ "$ENABLE_VENUS" -eq 1 ]; then
 		printf 'venus_protocol_generated_sha256\t%s\n' \
 			"$VENUS_PROTOCOL_GENERATED_SHA256"
 	fi
@@ -783,6 +831,9 @@ if [ "$SOFTWARE" -eq 1 ]; then
 	# built from this archive.
 	cp "$LLVM_ARCHIVE_MANIFEST" \
 		"$STAGE/share/uml-dependencies/llvm-archives.tsv"
+elif [ "$USE_MOLTENVK" -eq 1 ]; then
+	cp "$MOLTENVK_ARCHIVE_MANIFEST" \
+		"$STAGE/share/uml-dependencies/moltenvk-archives.tsv"
 fi
 publish_verified "$STAGE" "$PREFIX" verify_prefix \
 	"$PLATFORM Apple GPU dependency prefix"

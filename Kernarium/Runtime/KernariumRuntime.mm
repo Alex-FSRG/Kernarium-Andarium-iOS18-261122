@@ -1891,9 +1891,25 @@ private:
         if (!uml::platform::videoDecodeCapabilities().empty())
             boot->video = uml::video::makeInProcessService(
                 sharedMemoryRegions_);
-        if (!uml::platform::videoEncodeCapabilities().empty())
-            boot->videoEncoder = uml::video::makeInProcessEncoderService(
-                sharedMemoryRegions_);
+        {
+            const auto encodeStart = std::chrono::steady_clock::now();
+            const auto encodeCapabilities =
+                uml::platform::videoEncodeCapabilities();
+            const auto encodeElapsedMs =
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - encodeStart).count();
+            char detail[160];
+            (void)std::snprintf(detail, sizeof(detail),
+                "codecs=%zu elapsed_ms=%lld",
+                encodeCapabilities.size(),
+                static_cast<long long>(encodeElapsedMs));
+            appendRuntimeProbe(
+                request_.sessionRecordPath.c_str(),
+                "video-encode-capabilities", detail);
+            if (!encodeCapabilities.empty())
+                boot->videoEncoder = uml::video::makeInProcessEncoderService(
+                    sharedMemoryRegions_);
+        }
 #if KERNARIUM_RUNTIME_ANDROID_GUEST
         boot->battery = uml::battery::makeInProcessService();
 #endif

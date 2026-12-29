@@ -110,7 +110,9 @@ bool ConfiguredAddressLayout::is_native_window(
 bool configure_native_address_window(
 	std::uint64_t start, std::uint64_t end) noexcept
 {
-	if (start > end || start < DARWIN_UML_NATIVE_ADDRESS_START ||
+	static_assert(
+		minimum_native_address_window_start <= DARWIN_UML_NATIVE_ADDRESS_START);
+	if (start > end || start < minimum_native_address_window_start ||
 	    end > DARWIN_UML_GUEST_ADDRESS_LIMIT)
 		return false;
 	publish_window(start, end);

@@ -23,6 +23,28 @@ int main()
 	using uml::memory::AddressDomain;
 	using uml::memory::ConfiguredAddressLayout;
 	constexpr std::uint64_t gib = 1ULL << 30U;
+	constexpr std::uint64_t floor =
+		uml::memory::minimum_native_address_window_start;
+	static_assert(floor == 4ULL * gib);
+	if (uml::memory::configure_native_address_window(floor - 4096U,
+		    floor + gib)) {
+		std::fprintf(stderr,
+			"a native window below 4 GiB was unexpectedly accepted\n");
+		return EXIT_FAILURE;
+	}
+	if (!uml::memory::configure_native_address_window(floor,
+		    floor + 2U * gib) ||
+	    ConfiguredAddressLayout::classify(floor, 4096U) !=
+		    AddressDomain::native ||
+	    ConfiguredAddressLayout::classify(floor - 4096U, 4096U) !=
+		    AddressDomain::guest ||
+	    ConfiguredAddressLayout::classify(floor + 2U * gib, 4096U) !=
+		    AddressDomain::guest) {
+		std::fprintf(stderr,
+			"a native window in [4 GiB, 48 GiB) was not admitted\n");
+		return EXIT_FAILURE;
+	}
+	uml::memory::reset_native_address_window();
 	constexpr std::uint64_t base = DARWIN_UML_NATIVE_ADDRESS_START;
 	static_assert(base + 6U * gib <= DARWIN_UML_GUEST_ADDRESS_LIMIT);
 	/* Inside only the mixed window [first start, second end). */

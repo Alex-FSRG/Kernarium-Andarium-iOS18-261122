@@ -341,9 +341,19 @@ def projects(texts: Texts, notices: list[dict[str, str]]) -> list[dict]:
             copyright=MESA_HOLDERS,
             license="MIT License",
             spdx="MIT",
-            frameworks=["MesaEGL", "MesaGallium", "KosmicKrisp"],
+            frameworks=["MesaEGL", "MesaGallium"],
             components=["mesa"],
             texts=[{"text": mit_template(texts, MESA_HOLDERS)}],
+        ),
+        entry(
+            id="moltenvk",
+            group="graphics",
+            name="MoltenVK",
+            copyright="2015-2026 The Brenwill Workshop Ltd.",
+            license="Apache License 2.0",
+            spdx="Apache-2.0",
+            frameworks=["MoltenVK"],
+            licenses=["apache-2.0"],
         ),
         entry(
             id="virglrenderer",
@@ -380,16 +390,6 @@ def projects(texts: Texts, notices: list[dict[str, str]]) -> list[dict]:
                     "text": clean(texts.read("vulkan-headers", "LICENSES/MIT.txt")),
                 }
             ],
-        ),
-        entry(
-            id="venus-protocol",
-            group="graphics",
-            name="Venus Protocol",
-            copyright="Google LLC",
-            license="MIT License",
-            spdx="MIT",
-            components=["venus-protocol"],
-            texts=[{"text": mit_template(texts, "2020 Google LLC")}],
         ),
         entry(
             id="glib",

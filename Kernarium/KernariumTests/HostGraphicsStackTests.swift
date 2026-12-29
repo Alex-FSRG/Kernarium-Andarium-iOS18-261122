@@ -7,15 +7,15 @@ import Testing
 /// The packaged host graphics stack, exercised inside the application process.
 ///
 /// The guest reaches OpenGL through virglrenderer, which renders on Mesa's Zink
-/// Gallium driver over the KosmicKrisp Vulkan driver. Both ride in the
+/// Gallium driver over the MoltenVK Vulkan-to-Metal 3 driver. Both ride in the
 /// application as embedded frameworks and are linked by the selected runtime, so
 /// selecting a runtime is what brings their symbols into the process. Creating a
 /// real surfaceless desktop context here is the narrowest check that the whole
 /// provider chain initializes on this Metal device, independent of a guest.
 ///
-/// The iOS Simulator has no Metal 4 device, so its stack is Mesa's software
-/// renderer (llvmpipe) with no Vulkan driver and no KosmicKrisp. The same
-/// checks state that contract there.
+/// The iOS Simulator exposes no hardware Vulkan device, so its stack is Mesa's
+/// software renderer (llvmpipe) with no Vulkan driver. The same checks state
+/// that contract there.
 struct HostGraphicsStackTests {
     private static let eglDefaultDisplay = UnsafeMutableRawPointer(bitPattern: 0)
     private static let eglNoContext = UnsafeMutableRawPointer(bitPattern: 0)
@@ -89,13 +89,11 @@ struct HostGraphicsStackTests {
     @Test
     func vulkanDriverEntryPointIsPackagedOnADeviceOnly() throws {
         try Self.selectRuntime()
-        // KosmicKrisp is linked directly rather than discovered through a
-        // Vulkan loader, so its own entry points must be in the process. The
-        // Simulator embeds no KosmicKrisp, so none may be.
+        // MoltenVK is linked directly rather than discovered through a
+        // Vulkan loader, so vkGetInstanceProcAddr must be in the process. The
+        // Simulator embeds no Vulkan driver, so it may not be.
         for entryPoint in [
             "vkGetInstanceProcAddr",
-            "vk_icdGetInstanceProcAddr",
-            "vk_icdNegotiateLoaderICDInterfaceVersion",
         ] {
             #expect(
                 (dlsym(UnsafeMutableRawPointer(bitPattern: -2), entryPoint)
@@ -148,9 +146,11 @@ struct HostGraphicsStackTests {
         #expect(available.contains("EGL_KHR_no_config_context"))
 
         try #require(bindAPI(Self.eglOpenGLAPI) != 0, "no desktop OpenGL API")
+        let requestedMajor: Int32 = Self.packagesVulkanDriver ? 3 : 4
+        let requestedMinor: Int32 = Self.packagesVulkanDriver ? 3 : 6
         let attributes: [Int32] = [
-            Self.eglContextMajorVersion, 4,
-            Self.eglContextMinorVersion, 6,
+            Self.eglContextMajorVersion, requestedMajor,
+            Self.eglContextMinorVersion, requestedMinor,
             Self.eglContextOpenGLProfileMask,
             Self.eglContextOpenGLCoreProfileBit,
             Self.eglNone,
@@ -159,7 +159,7 @@ struct HostGraphicsStackTests {
             attributes.withUnsafeBufferPointer {
                 createContext(display, nil, Self.eglNoContext, $0.baseAddress)
             },
-            "no OpenGL 4.6 core context: 0x\(String(getError(), radix: 16))"
+            "no OpenGL \(requestedMajor).\(requestedMinor) core context: 0x\(String(getError(), radix: 16))"
         )
         defer { _ = destroyContext(display, context) }
         try #require(
@@ -185,13 +185,14 @@ struct HostGraphicsStackTests {
         // evidence the GPU lane reads back, so record it in the test log.
         print("host GL provider: \(vendor) | \(renderer) | \(version)")
         // Zink names the Vulkan driver it renders on, which must be the
-        // packaged KosmicKrisp driver rather than any ambient loader. The
+        // packaged MoltenVK driver rather than any ambient loader. The
         // Simulator's provider is llvmpipe, which names no driver.
         #expect(
             renderer.lowercased().contains(Self.rendererName),
             "renderer: \(renderer)"
         )
         #expect(vendor.lowercased().contains("mesa"), "vendor: \(vendor)")
-        #expect(version.hasPrefix("4.6"), "version: \(version)")
+        let expectedPrefix = Self.packagesVulkanDriver ? "3.3" : "4.6"
+        #expect(version.hasPrefix(expectedPrefix), "version: \(version)")
     }
 }

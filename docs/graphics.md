@@ -12,25 +12,31 @@ provider:
 
 ```text
 guest Mesa -> Virtio-GPU/Virgl -> vhost-user -> virglrenderer
-    -> Mesa Zink over KosmicKrisp -> MTLTexture -> AppKit or UIKit
+    -> Mesa Zink over KosmicKrisp (macOS) or MoltenVK (iOS device) -> MTLTexture -> AppKit or UIKit
 ```
 
-- The provider is Mesa's Zink on the packaged KosmicKrisp Vulkan driver,
-  reached through Mesa's surfaceless EGL platform on an EGL device it names
+- On macOS, the provider is Mesa's Zink on the packaged KosmicKrisp Vulkan
+  driver (Metal 4, with Venus); on iOS devices, it is Mesa's Zink on the
+  packaged MoltenVK Vulkan driver (Metal 3, iOS 18 compatible, without Venus),
+  both reached through Mesa's surfaceless EGL platform on an EGL device named
   explicitly, so another EGL client of the process cannot disturb guest
-  contexts. It renders a desktop OpenGL 4.6 core context, which needs
-  `GL_ARB_buffer_storage`; the coherent buffers reach the guest through the
-  vhost-user shared-memory aperture of the shared kernel series.
+  contexts. macOS renders a desktop OpenGL 4.6 core context; iOS devices render
+  an OpenGL 3.3 core context with hardware compute, SSBO, storage-image, ETC2,
+  ASTC, and `GL_ARB_buffer_storage` extensions. Coherent buffers reach the
+  guest through the vhost-user shared-memory aperture of the shared kernel
+  series.
 - virglrenderer and libepoxy are upstream releases carrying the maintained
   host series. The dependencies come from the verified
   `apple-gpu-vulkan-experiment` prefix. No Apple GPU product links CGL,
-  OpenGL.framework, EAGL, MoltenVK, a Vulkan loader, or a second ambient
+  OpenGL.framework, EAGL, a Vulkan loader, or a second ambient
   libepoxy/virglrenderer family.
-- macOS and the iOS device build the stack from the same sources. The iOS
-  Simulator cannot run it, because KosmicKrisp requires Metal 4; it has the
-  [software renderer](#ios-simulator-software-renderer). The unmodified device
-  slice also runs on an Apple silicon Mac in Designed for iPad mode; the
-  physical-device lanes are in [`testing.md`](testing.md).
+- macOS and the iOS device build Mesa, libepoxy, and virglrenderer from the
+  same pinned sources, while the iOS device prefix packages SHA-256-verified
+  MoltenVK (`dependencies/moltenvk/archives.tsv`) so devices running iOS 18
+  (Metal 3) have hardware GPU acceleration. The iOS Simulator has no hardware
+  Vulkan device and uses the [software renderer](#ios-simulator-software-renderer).
+  The unmodified device slice also runs on an Apple silicon Mac in Designed for
+  iPad mode; the physical-device lanes are in [`testing.md`](testing.md).
 - Destroying a GL context returns the Metal pipelines and generated MSL it
   caused, so closing a guest application does not keep them for the life of
   the process.
