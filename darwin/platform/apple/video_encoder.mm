@@ -335,6 +335,8 @@ struct AssemblyState {
     bool keyFrameSeen {};
 };
 
+class SessionContext;
+
 struct Shared {
     std::mutex mutex;
     std::condition_variable condition;
@@ -352,9 +354,10 @@ struct Shared {
     unsigned acquired {};    // frames handed out and neither submitted nor released
     bool lost {};            // VideoToolbox reported the session gone
     unsigned lossesWithoutOutput {};
-    // The live session, so that a drain which outlasts a recovery can flush
-    // the session that replaced the one it started on.
+    // The live session and its callback context, so that a drain which outlasts
+    // a recovery can flush the replacement session without racing teardown.
     CFRef<VTCompressionSessionRef> session;
+    std::shared_ptr<SessionContext> context;
 #if UML_VIDEO_ENCODER_TESTING
     std::atomic<unsigned> injectedLosses {};
 #endif
@@ -679,6 +682,12 @@ struct SessionPlan {
     unsigned maximumInFlight {kMaximumInFlight};
 };
 
+struct DrainTracker {
+    std::mutex mutex;
+    std::condition_variable condition;
+    unsigned active {};
+};
+
 class AppleVideoEncoder final : public ProbeEncoder {
 public:
     AppleVideoEncoder()
@@ -690,11 +699,7 @@ public:
     {
         @autoreleasepool {
             retireGeneration(false);
-            teardownSession();
-            // A drain in progress holds the session and the shared state it
-            // needs; waiting for it keeps its VideoToolbox call from outliving
-            // the object that started it.
-            dispatch_sync(drainQueue_, ^{});
+            teardownSession(true);
         }
     }
 
@@ -824,14 +829,32 @@ public:
             }
             auto shared = shared_;
             auto session = session_;
+            auto context = context_;
+            auto tracker = drainTracker_;
             const unsigned wait = drainWait_;
+            {
+                std::lock_guard lock(tracker->mutex);
+                ++tracker->active;
+            }
             dispatch_async(drainQueue_, ^{
                 @autoreleasepool {
+                    struct DrainGuard {
+                        std::shared_ptr<DrainTracker> tracker;
+                        ~DrainGuard()
+                        {
+                            {
+                                std::lock_guard lock(tracker->mutex);
+                                if (tracker->active) --tracker->active;
+                            }
+                            tracker->condition.notify_all();
+                        }
+                    } guard {tracker};
                     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(wait);
                     const auto outstanding = [&] {
                         return !shared->pending.empty() && shared->pending.begin()->first < horizon;
                     };
                     CFRef<VTCompressionSessionRef> current = session;
+                    [[maybe_unused]] std::shared_ptr<SessionContext> currentContext = context;
                     std::unique_lock lock(shared->mutex, std::defer_lock);
                     for (;;) {
                         // Returns once VideoToolbox has delivered what it holds.
@@ -853,6 +876,7 @@ public:
                         if (shared->generation != generation) return;
                         if (!outstanding() || !shared->session || shared->session.get() == current.get()) break;
                         current = shared->session;
+                        currentContext = shared->context;
                         lock.unlock();
                     }
                     // Frames VideoToolbox never answered are lost, and the
@@ -873,7 +897,7 @@ public:
     {
         @autoreleasepool {
             retireGeneration(true);
-            teardownSession();
+            teardownSession(true);
             failed_ = false;
             rebuild_ = false;
             nextPresentation_ = 0;
@@ -917,7 +941,7 @@ private:
             checked_ = check;
             levelFallback_ = false;
             retireGeneration(true);
-            teardownSession();
+            teardownSession(true);
             configured_ = false;
             failed_ = false;
             nextPresentation_ = 0;
@@ -1119,7 +1143,7 @@ private:
             epoch = ++shared_->epoch;
             shared_->lost = false;
         }
-        auto context = std::make_unique<SessionContext>(shared_, epoch, assembly);
+        auto context = std::make_shared<SessionContext>(shared_, epoch, assembly);
 
         VTCompressionSessionRef created = nullptr;
         const OSStatus status = VTCompressionSessionCreate(kCFAllocatorDefault, int32_t(settings.width), int32_t(settings.height),
@@ -1127,7 +1151,8 @@ private:
             &SessionContext::callback, context.get(), &created);
         if (status != noErr) {
             diagnostic_ = "VTCompressionSessionCreate " + std::to_string(status);
-            if (status == kVTCouldNotFindVideoEncoderErr || status == kVTParameterErr) {
+            if (status == kVTCouldNotFindVideoEncoderErr || status == kVTParameterErr ||
+                status == kVTPropertyNotSupportedErr) {
                 // The promise discovery made did not hold on this host.
                 if (checked_) invalidateDiscoveryCache();
                 return VideoEncodeStatus::unsupported;
@@ -1145,8 +1170,13 @@ private:
         if (const OSStatus prepared = VTCompressionSessionPrepareToEncodeFrames(session.get()); prepared != noErr) {
             diagnostic_ = "VTCompressionSessionPrepareToEncodeFrames " + std::to_string(prepared);
             VTCompressionSessionInvalidate(session.get());
-            return prepared == kVTInvalidSessionErr || prepared == kVTAllocationFailedErr ? VideoEncodeStatus::exhausted
-                                                                                           : VideoEncodeStatus::failed;
+            if (prepared == kVTCouldNotFindVideoEncoderErr || prepared == kVTParameterErr ||
+                prepared == kVTPropertyNotSupportedErr)
+                return VideoEncodeStatus::unsupported;
+            return prepared == kVTInvalidSessionErr || prepared == kVTAllocationFailedErr ||
+                   prepared == kVTVideoEncoderNotAvailableNowErr
+                ? VideoEncodeStatus::exhausted
+                : VideoEncodeStatus::failed;
         }
         encoderIdentifier_.clear();
         CFTypeRef identifier = nullptr;
@@ -1171,6 +1201,7 @@ private:
         {
             std::lock_guard lock(shared_->mutex);
             shared_->session = session_;
+            shared_->context = context_;
             shared_->condition.notify_all();
         }
         rebuild_ = false;   // a session made now has the current settings
@@ -1590,7 +1621,7 @@ private:
             shared_->pending.clear();
             ++shared_->epoch;
         }
-        teardownSession();
+        teardownSession(false);
         framesSinceKey_ = 0;
         if (createSession() != VideoEncodeStatus::ok) {
             failStream();
@@ -1612,7 +1643,7 @@ private:
             ++shared_->epoch;   // what the dying session still delivers is not heard
             losses = ++shared_->lossesWithoutOutput;
         }
-        teardownSession();
+        teardownSession(false);
         if (failed_ || !configured_ || losses > 1) {
             failStream();
             return;
@@ -1657,23 +1688,50 @@ private:
         shared_->condition.notify_all();
     }
 
-    void teardownSession()
+    void teardownSession(bool waitForDrain)
     {
+        CFRef<VTCompressionSessionRef> session = std::move(session_);
+        std::shared_ptr<SessionContext> context = std::move(context_);
         {
             std::lock_guard lock(shared_->mutex);
             shared_->session.reset();
-        }
-        if (session_) {
-            VTCompressionSessionInvalidate(session_.get());
-            session_.reset();
+            shared_->context.reset();
         }
         pool_.reset();
         stagingPool_.reset();
-        context_.reset();
         encoderIdentifier_.clear();
+        if (!session) return;
+        // VTCompressionSession is not thread-safe across concurrent
+        // CompleteFrames and Invalidate calls, and an unbounded dispatch_sync
+        // on drainQueue_ hangs discovery if VideoToolbox stalls on iOS 18.
+        bool drainIdle = false;
+        {
+            std::unique_lock lock(drainTracker_->mutex);
+            if (waitForDrain && drainTracker_->active != 0) {
+                drainIdle = drainTracker_->condition.wait_for(
+                    lock, std::chrono::milliseconds(250),
+                    [&] { return drainTracker_->active == 0; });
+            } else {
+                drainIdle = drainTracker_->active == 0;
+            }
+        }
+        if (drainIdle) {
+            VTCompressionSessionInvalidate(session.get());
+            return;
+        }
+        // A drain is still running on the serial drainQueue_: defer
+        // invalidation behind it so Invalidate runs strictly after
+        // CompleteFrames returns, keeping session and context alive until then.
+        dispatch_async(drainQueue_, ^{
+            @autoreleasepool {
+                (void)context;
+                VTCompressionSessionInvalidate(session.get());
+            }
+        });
     }
 
     std::shared_ptr<Shared> shared_ = std::make_shared<Shared>();
+    std::shared_ptr<DrainTracker> drainTracker_ = std::make_shared<DrainTracker>();
     SessionPlan plan_;
     bool configured_ {};
     bool failed_ {};
@@ -1686,7 +1744,7 @@ private:
     CFRef<CVPixelBufferPoolRef> pool_;
     CFRef<CVPixelBufferPoolRef> stagingPool_;   // plan_.convertsRgb: the caller's frames
     vImage_ARGBToYpCbCr fullRangeConversion_ {};
-    std::unique_ptr<SessionContext> context_;
+    std::shared_ptr<SessionContext> context_;
     std::uint64_t nextIndex_ {};
     std::int64_t nextPresentation_ {};
     std::int64_t durationTicks_ {kTimescale / 30};

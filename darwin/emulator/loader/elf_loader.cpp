@@ -19,11 +19,29 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cstdarg>
 #include <limits>
 #include <type_traits>
 #include <vector>
 
 namespace {
+
+thread_local char last_loader_error[256]{};
+
+void clear_loader_error() noexcept
+{
+	last_loader_error[0] = '\0';
+}
+
+__attribute__((format(printf, 1, 2)))
+void record_loader_error(const char *format, ...) noexcept
+{
+	va_list args;
+	va_start(args, format);
+	(void)vsnprintf(last_loader_error, sizeof(last_loader_error), format, args);
+	va_end(args);
+	fprintf(stderr, "%s\n", last_loader_error);
+}
 
 struct LoadedSegment final {
 	uintptr_t begin{};
@@ -158,10 +176,12 @@ private:
 	    (current_protection & (VM_PROT_READ | VM_PROT_EXECUTE)) !=
 		(VM_PROT_READ | VM_PROT_EXECUTE) ||
 	    (maximum_protection & VM_PROT_EXECUTE) == 0) {
-		fprintf(stderr,
-			"UML ELF: cannot alias signed kernel text at %#lx: %s\n",
+		record_loader_error(
+			"UML ELF: cannot alias signed kernel text at %#lx: %s (kr=%d cur=%#x max=%#x)",
 			static_cast<unsigned long>(destination),
-			mach_error_string(result));
+			mach_error_string(result), static_cast<int>(result),
+			static_cast<unsigned>(current_protection),
+			static_cast<unsigned>(maximum_protection));
 		return -1;
 	}
 	return 0;
@@ -278,10 +298,34 @@ private:
 	return address;
 }
 
+/* The kernel ET_DYN image is linked at DARWIN_UML_NATIVE_LINK_ADDRESS
+ * (48 GiB). When an iOS host without extended virtual addressing places the
+ * native window in [4 GiB, 48 GiB), `load_bias` holds the negative signed
+ * displacement `window_start - link_address` in two's-complement form. */
+[[nodiscard]] int64_t signed_load_bias(uintptr_t bias) noexcept
+{
+	static_assert(sizeof(uintptr_t) == sizeof(int64_t));
+	return static_cast<int64_t>(bias);
+}
+
 [[nodiscard]] bool runtime_address(uintptr_t bias, uint64_t value,
 	uintptr_t &address) noexcept
 {
-	return checked_add(bias, value, address);
+	static_assert(sizeof(uintptr_t) == sizeof(uint64_t));
+	return checked_add_signed(static_cast<uintptr_t>(value),
+		signed_load_bias(bias), address);
+}
+
+[[nodiscard]] bool relative_relocation_address(uintptr_t bias, int64_t addend,
+	uintptr_t &address) noexcept
+{
+	const int64_t delta = signed_load_bias(bias);
+	if (addend >= 0)
+		return checked_add_signed(static_cast<uintptr_t>(addend), delta,
+			address);
+	if (delta < 0)
+		return false;
+	return checked_add_signed(static_cast<uintptr_t>(delta), addend, address);
 }
 
 [[nodiscard]] int load_dynamic_info(uintptr_t bias,
@@ -441,8 +485,8 @@ private:
 		uintptr_t value;
 
 		if (type == UML_R_AARCH64_RELATIVE) {
-			if (!checked_add_signed(bias, rela.addend, value)) {
-				fprintf(stderr, "UML ELF: relative relocation overflows\n");
+			if (!relative_relocation_address(bias, rela.addend, value)) {
+				record_loader_error("UML ELF: relative relocation overflows");
 				return -1;
 			}
 			*destination = value;
@@ -479,7 +523,7 @@ private:
 			void *resolved = resolve_symbol(name);
 			if (resolved == nullptr &&
 			    UML_ELF64_ST_BIND(symbol.info) != UML_STB_WEAK) {
-				fprintf(stderr, "UML ELF: unresolved Darwin symbol: %s\n",
+				record_loader_error("UML ELF: unresolved Darwin symbol: %s",
 					name);
 				return -1;
 			}
@@ -545,7 +589,7 @@ private:
 		bytes + header->phoff);
 	const size_t page_size = static_cast<size_t>(getpagesize());
 	if ((load_bias & (page_size - 1U)) != 0U) {
-		fprintf(stderr, "UML ELF: load bias is not host-page aligned\n");
+		record_loader_error("UML ELF: load bias is not host-page aligned");
 		return 126;
 	}
 	/* The image is the signed carrier when it is the process's own
@@ -560,8 +604,8 @@ private:
 		reinterpret_cast<uintptr_t>(image) % page_size == 0;
 #if DARWIN_UML_SIGNED_KERNEL_CARRIER
 	if (!carrier) {
-		fprintf(stderr,
-			"UML ELF: image does not match the signed kernel carrier\n");
+		record_loader_error(
+			"UML ELF: image does not match the signed kernel carrier");
 		return 126;
 	}
 #endif
@@ -617,9 +661,8 @@ private:
 	 */
 	const bool in_window = window_end != 0U;
 	if (in_window && (minimum < window_start || maximum > window_end)) {
-		fprintf(stderr,
-			"UML ELF: kernel image %#llx..%#llx lies outside the "
-			"reserved window %#llx..%#llx\n",
+		record_loader_error(
+			"UML ELF: kernel image %#llx..%#llx lies outside the reserved window %#llx..%#llx",
 			static_cast<unsigned long long>(minimum),
 			static_cast<unsigned long long>(maximum),
 			static_cast<unsigned long long>(window_start),
@@ -634,13 +677,13 @@ private:
 			PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
 	Reservation reservation{mapped, reservation_length, in_window};
 	if (mapped == MAP_FAILED) {
-		perror("UML ELF mmap");
+		record_loader_error("UML ELF: mmap/reserve_in_place failed: errno=%d (%s)",
+			errno, strerror(errno));
 		return 126;
 	}
 	if (reinterpret_cast<uintptr_t>(mapped) != minimum) {
-		fprintf(stderr,
-			"UML ELF: preferred kernel address unavailable: "
-			"wanted %#llx..%#llx, Darwin offered %#llx\n",
+		record_loader_error(
+			"UML ELF: preferred kernel address unavailable: wanted %#llx..%#llx, Darwin offered %#llx",
 			static_cast<unsigned long long>(minimum),
 			static_cast<unsigned long long>(maximum),
 			static_cast<unsigned long long>(
@@ -701,7 +744,8 @@ private:
 			if (write_end > write_begin &&
 			    mprotect(reinterpret_cast<void *>(write_begin),
 				write_end - write_begin, PROT_READ | PROT_WRITE) != 0) {
-				perror("UML ELF mprotect load");
+				record_loader_error("UML ELF: mprotect load failed at %#lx: errno=%d (%s)",
+					static_cast<unsigned long>(write_begin), errno, strerror(errno));
 				return 126;
 			}
 			const uintptr_t destination = start +
@@ -790,7 +834,9 @@ private:
 			sys_icache_invalidate(reinterpret_cast<void *>(address), page_size);
 		if (mprotect(reinterpret_cast<void *>(address), page_size,
 			protection) != 0) {
-			perror("UML ELF mprotect final");
+			record_loader_error("UML ELF: mprotect final failed at %#lx prot=%#x: errno=%d (%s)",
+				static_cast<unsigned long>(address),
+				static_cast<unsigned>(protection), errno, strerror(errno));
 			return 126;
 		}
 	}
@@ -811,11 +857,17 @@ extern "C" int uml_elf_run(const void *image, size_t image_size,
 	uintptr_t load_bias, uintptr_t window_start, uintptr_t window_end,
 	int argc, char **argv, char **envp)
 {
+	clear_loader_error();
 	try {
 		return run_elf(image, image_size, load_bias, window_start,
 			window_end, argc, argv, envp);
 	} catch (...) {
-		fprintf(stderr, "UML ELF: loader allocation or host failure\n");
+		record_loader_error("UML ELF: loader allocation or host failure");
 		return 126;
 	}
+}
+
+extern "C" const char *uml_elf_last_error(void)
+{
+	return last_loader_error;
 }

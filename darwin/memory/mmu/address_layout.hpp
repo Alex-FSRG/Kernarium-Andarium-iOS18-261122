@@ -78,10 +78,20 @@ public:
 		std::uint64_t address, std::uint64_t length) noexcept;
 };
 
+/* Guest addresses below 4 GiB belong to AArch32 compat tasks and Darwin's
+ * __PAGEZERO, so the native kernel window always begins at or above 4 GiB.
+ * On hosts with extended virtual addressing it sits at or above the 48 GiB
+ * link address; on iOS 18 processes without that entitlement it may be
+ * relocated into [4 GiB, 48 GiB).
+ */
+inline constexpr std::uint64_t minimum_native_address_window_start =
+	std::uint64_t{4} << 30U;
+
 /* Kernel admission serializes process-wide native mappings. Every Apple
  * product selects its exact RAM-plus-auxiliary window before entering the
  * relocated kernel, then restores the low signed-envelope default after the
- * run. iOS top-packs below 62 GiB; macOS uses its high native window.
+ * run. iOS top-packs below 62 GiB when available, or uses a host-chosen
+ * window at or above 4 GiB; macOS uses its high native window.
  */
 [[nodiscard]] bool configure_native_address_window(
 	std::uint64_t start, std::uint64_t end) noexcept;

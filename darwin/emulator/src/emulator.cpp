@@ -537,7 +537,7 @@ public:
 	{
 		/* A separate, append-only probe survives failures that happen before
 		 * begin_session_record() can create the normal session.txt file. */
-		auto probe_failure = [&](const char *stage, int result) {
+		auto resolve_probe_path = [&]() -> std::string {
 			constexpr std::string_view prefix{"--session-record="};
 			std::string probe_path;
 			if (argc > 0 && argv != nullptr) {
@@ -551,8 +551,34 @@ public:
 					}
 				}
 			}
+			return probe_path;
+		};
+		auto probe_note = [&](const char *stage, const char *detail) {
+			const int saved_errno = errno;
+			const std::string probe_path = resolve_probe_path();
 			dprintf(STDERR_FILENO,
-				"Andarium runtime probe: stage=%s result=%d\n", stage, result);
+				"Andarium runtime probe: stage=%s detail=%s\n",
+				stage, detail != nullptr ? detail : "(none)");
+			if (!probe_path.empty()) {
+				int fd;
+				do {
+					fd = open(probe_path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+				} while (fd < 0 && errno == EINTR);
+				if (fd >= 0) {
+					(void)dprintf(fd,
+						"Andarium runtime probe\nstage: %s\ndetail: %s\n\n",
+						stage, detail != nullptr ? detail : "(none)");
+					(void)close(fd);
+				}
+			}
+			errno = saved_errno;
+		};
+		auto probe_failure = [&](const char *stage, int result) {
+			const int saved_errno = errno;
+			const std::string probe_path = resolve_probe_path();
+			dprintf(STDERR_FILENO,
+				"Andarium runtime probe: stage=%s result=%d errno=%d\n",
+				stage, result, saved_errno);
 			if (!probe_path.empty()) {
 				int fd;
 				do {
@@ -560,7 +586,7 @@ public:
 				} while (fd < 0 && errno == EINTR);
 				if (fd >= 0) {
 					(void)dprintf(fd, "Andarium runtime probe\nstage: %s\nresult: %d\nerrno: %d\n\n",
-						stage, result, errno);
+						stage, result, saved_errno);
 					(void)close(fd);
 				} else {
 					dprintf(STDERR_FILENO,
@@ -678,10 +704,43 @@ public:
 			!prepared.informational && prepared.host_console_directory};
 		const auto native_layout = run_native_kernel_layout(
 			prepared.guest_memory_bytes);
-		if (!native_layout.valid)
+		if (!native_layout.valid) {
+			const auto &diag = native_layout.diagnostics;
+			char detail[512];
+			(void)std::snprintf(detail, sizeof(detail),
+				"guest_bytes=%llu geometry_start=0x%llx aligned_hint=0x%llx "
+				"reservation=0x%llx host_page=%llu hinted_addr=0x%llx "
+				"hinted_errno=%d fallback_addr=0x%llx fallback_errno=%d reason=%s",
+				static_cast<unsigned long long>(prepared.guest_memory_bytes),
+				static_cast<unsigned long long>(diag.geometry_start),
+				static_cast<unsigned long long>(diag.aligned_hint),
+				static_cast<unsigned long long>(diag.reservation_length),
+				static_cast<unsigned long long>(diag.host_page_size),
+				static_cast<unsigned long long>(diag.hinted_address),
+				diag.hinted_errno,
+				static_cast<unsigned long long>(diag.fallback_address),
+				diag.fallback_errno,
+				diag.failure_reason != nullptr ? diag.failure_reason : "unknown");
+			probe_note("native-kernel-layout-detail", detail);
 			return native_layout.reservation_failed ?
 				probe_failure("native-kernel-layout-reservation", -UML_EMULATOR_RUNTIME_ERROR) :
 				probe_failure("native-kernel-layout-invalid", -UML_EMULATOR_INVALID_ARGUMENT);
+		}
+		if (!prepared.informational) {
+			const auto &diag = native_layout.diagnostics;
+			char detail[512];
+			(void)std::snprintf(detail, sizeof(detail),
+				"strategy=%s start=0x%llx end=0x%llx bias=0x%llx "
+				"reservation=0x%llx host_page=%llu",
+				diag.placement_strategy != nullptr ?
+					diag.placement_strategy : "unknown",
+				static_cast<unsigned long long>(native_layout.window_start),
+				static_cast<unsigned long long>(native_layout.window_end),
+				static_cast<unsigned long long>(native_layout.load_bias),
+				static_cast<unsigned long long>(diag.reservation_length),
+				static_cast<unsigned long long>(diag.host_page_size));
+			probe_note("native-kernel-layout-reserved", detail);
+		}
 		const ::uml::runtime::NativeKernelLayoutScope layout_scope{
 			native_layout};
 		if (!layout_scope.entered())
@@ -753,6 +812,12 @@ public:
 			native_layout.reserved ? native_layout.window_end : 0U,
 			static_cast<int>(arguments.size()), argument_pointers.data(),
 			environment_pointers.data());
+		if (result != 0 && !prepared.informational) {
+			const char *loader_error = uml_elf_last_error();
+			if (loader_error != nullptr && loader_error[0] != '\0')
+				probe_note("uml-elf-run-detail", loader_error);
+			(void)probe_failure("uml-elf-run", result);
+		}
 		return result;
 #else
 		return probe_failure("kernel-runner-not-compiled", -UML_EMULATOR_UNSUPPORTED);

@@ -3,6 +3,7 @@
 #include "native_window_test_support.hpp"
 #include "options.hpp"
 #include "require.hpp"
+#include "memory/mmu/address_layout.hpp"
 #include "runtime/guest_memory_budget.hpp"
 #include "runtime/native_kernel_layout.hpp"
 
@@ -693,6 +694,46 @@ void test_process_native_window_is_one_reservation()
 		"an invalid geometry took the process's window");
 }
 
+void test_anywhere_window_reservation_aligns_device_geometry()
+{
+	constexpr std::uint64_t mib = 1024ULL * 1024ULL;
+	const auto host_page = static_cast<std::uintptr_t>(getpagesize());
+	using Device = uml::runtime::DeviceNativeKernelGeometry;
+
+	/* Device geometry top-packs against 62 GiB with a 44 KiB fixed kernel
+	 * tail, so window_start is 4 KiB-aligned rather than 16 KiB-aligned.
+	 * Anywhere placement must host-page-align the hint and return a
+	 * host-page-aligned base and load_bias suitable for the ELF loader. */
+	const auto two_point_five_gib = Device::derive(2560ULL * mib);
+	require(two_point_five_gib.valid,
+		"2.5 GiB device geometry did not derive");
+	if (host_page > DARWIN_UML_GUEST_PAGE_SIZE) {
+		require((two_point_five_gib.window_start & (host_page - 1U)) != 0U,
+			"expected 2.5 GiB device geometry start to be sub-host-page aligned");
+	}
+
+	const auto small = Device::derive(128ULL * mib);
+	require(small.valid, "128 MiB device geometry did not derive");
+	const std::size_t length = static_cast<std::size_t>(
+		small.window_end - small.window_start);
+	const std::size_t reservation =
+		(length + host_page - 1U) & ~(host_page - 1U);
+	const auto reserved = uml::runtime::reserve_native_kernel_window(
+		small, uml::runtime::WindowPlacement::anywhere);
+	require(reserved.valid && reserved.reserved,
+		"anywhere placement failed to reserve a host-page-aligned device window");
+	require((reserved.window_start & (host_page - 1U)) == 0U &&
+		(reserved.load_bias & (host_page - 1U)) == 0U,
+		"anywhere placement returned a non-host-page-aligned window or bias");
+	require(reserved.window_start >=
+			uml::memory::minimum_native_address_window_start &&
+		reserved.window_end - reserved.window_start == length,
+		"anywhere placement returned invalid window bounds");
+	require(munmap(reinterpret_cast<void *>(reserved.window_start),
+			reservation) == 0,
+		"failed to release test anywhere reservation");
+}
+
 void test_guest_cpu_count_matches_kernel_policy()
 {
 	const auto online = sysconf(_SC_NPROCESSORS_ONLN);
@@ -863,6 +904,7 @@ int main()
 		test_session_record_option();
 		test_scalable_native_kernel_layout_geometry();
 		test_process_native_window_is_one_reservation();
+		test_anywhere_window_reservation_aligns_device_geometry();
 		test_guest_cpu_count_matches_kernel_policy();
 		test_application_default_cpu_count_is_the_physical_cores_at_most_eight();
 		test_launch_guest_cpu_count_is_the_count_the_launch_boots_with();

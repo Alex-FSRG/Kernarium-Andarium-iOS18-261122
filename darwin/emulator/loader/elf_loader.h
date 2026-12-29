@@ -18,6 +18,10 @@ int uml_elf_run(const void *image, size_t image_size, uintptr_t load_bias,
 		uintptr_t window_start, uintptr_t window_end,
 		int argc, char **argv, char **envp);
 
+/* Returns the last loader diagnostic recorded on the calling thread, or an
+ * empty string if the last uml_elf_run() succeeded or has not run yet. */
+const char *uml_elf_last_error(void);
+
 #ifdef __cplusplus
 }
 #endif

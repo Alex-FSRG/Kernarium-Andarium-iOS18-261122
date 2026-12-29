@@ -7,6 +7,19 @@
 
 namespace uml::runtime {
 
+struct NativeKernelLayoutDiagnostics final {
+	std::uintptr_t geometry_start{};
+	std::uintptr_t aligned_hint{};
+	std::size_t reservation_length{};
+	std::size_t host_page_size{};
+	std::uintptr_t hinted_address{};
+	std::uintptr_t fallback_address{};
+	int hinted_errno{};
+	int fallback_errno{};
+	const char *placement_strategy{};
+	const char *failure_reason{};
+};
+
 struct NativeKernelLayout final {
 	std::uintptr_t load_bias{};
 	std::uintptr_t window_start{};
@@ -18,6 +31,7 @@ struct NativeKernelLayout final {
 	/* With `valid` false: the geometry fits, but the host would not reserve
 	 * the window a physical iOS device requires. */
 	bool reservation_failed{};
+	NativeKernelLayoutDiagnostics diagnostics{};
 };
 
 /* Where the kernel goes below an address ceiling: the macOS host's address
