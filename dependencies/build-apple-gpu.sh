@@ -99,8 +99,9 @@ esac
 [ "$JOBS" -gt 0 ] || fail "jobs must be a positive integer"
 [ "$(uname -s)" = Darwin ] || fail "the Apple GPU build requires macOS"
 case "$(uname -m)" in
-arm64|aarch64) ;;
-*) fail "the Apple GPU build requires an arm64 host" ;;
+arm64|aarch64) NATIVE_ARCH=arm64 ;;
+x86_64) NATIVE_ARCH=x86_64 ;;
+*) fail "the Apple GPU build requires an arm64 or x86_64 macOS host" ;;
 esac
 
 # Keep the target OS versions separate. iOS 18 is the product floor for the
@@ -165,6 +166,9 @@ esac
 # machine, so Mesa's helper tools are built separately for macOS and the
 # sysroot is carried by meson machine files rather than by SDKROOT.
 if [ "$PLATFORM" = macos ]; then
+	if [ "$NATIVE_ARCH" != arm64 ]; then
+		fail "the macOS Apple GPU build requires an arm64 host"
+	fi
 	CROSS_BUILD=0
 else
 	CROSS_BUILD=1
@@ -278,7 +282,7 @@ STRIP=$($XCRUN --sdk "$SDK_NAME" --find strip)
 # generator, which run here rather than on the target.
 NATIVE_SDK_ROOT=$($XCRUN --sdk macosx --show-sdk-path)
 [ -d "$NATIVE_SDK_ROOT" ] || fail "xcrun returned an invalid macOS SDK"
-NATIVE_TARGET=arm64-apple-macos$MACOS_DEPLOYMENT_TARGET
+NATIVE_TARGET=${NATIVE_ARCH}-apple-macos$MACOS_DEPLOYMENT_TARGET
 NATIVE_CC=$($XCRUN --sdk macosx --find clang)
 NATIVE_CXX=$($XCRUN --sdk macosx --find clang++)
 
@@ -395,14 +399,14 @@ pkg-config = ['$PKG_CONFIG']
 python = ['$PYTHON']
 
 [built-in options]
-c_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
-cpp_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
-objc_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
-objcpp_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
-c_link_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
-cpp_link_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
-objc_link_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
-objcpp_link_args = ['-arch', 'arm64', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+c_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+cpp_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+objc_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+objcpp_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+c_link_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+cpp_link_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+objc_link_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
+objcpp_link_args = ['-arch', '$NATIVE_ARCH', '-target', '$NATIVE_TARGET', '-isysroot', '$NATIVE_SDK_ROOT']
 EOF
 install_framework()
 {

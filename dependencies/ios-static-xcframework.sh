@@ -76,8 +76,8 @@ esac
 [ "$JOBS" -gt 0 ] || fail "jobs must be a positive integer"
 [ "$(uname -s)" = Darwin ] || fail "the iOS $LABEL build requires macOS"
 case "$(uname -m)" in
-arm64|aarch64) ;;
-*) fail "the iOS $LABEL build requires an arm64 host" ;;
+arm64|aarch64|x86_64) ;;
+*) fail "the iOS $LABEL build requires an arm64 or x86_64 macOS host" ;;
 esac
 
 . "$ROOT_DIR/dependencies/build-common.sh"
