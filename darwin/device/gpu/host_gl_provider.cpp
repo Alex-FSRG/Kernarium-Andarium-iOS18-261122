@@ -102,7 +102,9 @@ void reportEglFailure(const char* operation) noexcept
 bool bindClientApi() noexcept
 {
     if (eglBindAPI(kClientApi) == EGL_TRUE) {
-        writeGpuDiagnostic("egl-bind-api", "EGL_OPENGL_API selected");
+        static std::atomic_bool loggedBindApi {false};
+        if (!loggedBindApi.exchange(true, std::memory_order_relaxed))
+            writeGpuDiagnostic("egl-bind-api", "EGL_OPENGL_API selected");
         return true;
     }
     reportEglFailure("API binding");
@@ -602,11 +604,11 @@ void* HostGlProvider::display() noexcept
 {
     try {
         std::lock_guard lock(mutex_);
-        writeGpuDiagnostic("provider-display", "begin");
         if (void* publishedDisplay =
                 display_.load(std::memory_order_acquire)) {
             return publishedDisplay;
         }
+        writeGpuDiagnostic("provider-display", "begin");
         // Mesa selects its Gallium driver from the process environment before
         // the first EGL call. Set the packaged driver's override and enable
         // Mesa diagnostics before eglBindAPI/eglQueryString can initialize
@@ -927,10 +929,15 @@ void* HostGlProvider::createContext(
             EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR,
             EGL_NONE,
         };
-        writeGpuDiagnostic("egl-context-create",
-            "requested=" + std::to_string(parameters.major_ver) + "." +
-            std::to_string(parameters.minor_ver) + " shared=" +
-            (parameters.shared ? "yes" : "no"));
+        static std::atomic_uint32_t loggedContextCreates {0};
+        const bool logThisCreate =
+            loggedContextCreates.fetch_add(1, std::memory_order_relaxed) < 8;
+        if (logThisCreate) {
+            writeGpuDiagnostic("egl-context-create",
+                "requested=" + std::to_string(parameters.major_ver) + "." +
+                std::to_string(parameters.minor_ver) + " shared=" +
+                (parameters.shared ? "yes" : "no"));
+        }
         const auto context = eglCreateContext(
             eglDisplay, eglConfig, shared, attributes);
         if (context == EGL_NO_CONTEXT) {
@@ -939,7 +946,8 @@ void* HostGlProvider::createContext(
         }
         if (!parameters.shared)
             sharedContext_ = context;
-        writeGpuDiagnostic("egl-context-create", "success");
+        if (logThisCreate)
+            writeGpuDiagnostic("egl-context-create", "success");
         return context;
     } catch (...) {
         return nullptr;
@@ -976,7 +984,20 @@ int HostGlProvider::makeCurrent(void* context) noexcept
             EGL_NO_SURFACE,
             EGL_NO_SURFACE,
             static_cast<EGLContext>(context)) == EGL_TRUE) {
-        writeGpuDiagnostic("egl-make-current", "success");
+        static std::atomic_bool loggedMakeCurrent {false};
+        if (!loggedMakeCurrent.exchange(true, std::memory_order_relaxed))
+            writeGpuDiagnostic("egl-make-current", "success");
+        if (context != nullptr) {
+            static std::atomic_bool loggedGlContextInfo {false};
+            if (!loggedGlContextInfo.exchange(true, std::memory_order_relaxed)) {
+                writeGpuDiagnostic(
+                    "gl-context-info",
+                    "vendor=" + glString(GL_VENDOR) +
+                        " | renderer=" + glString(GL_RENDERER) +
+                        " | version=" + glString(GL_VERSION) +
+                        " | glsl=" + glString(GL_SHADING_LANGUAGE_VERSION));
+            }
+        }
         return 0;
     }
     reportEglFailure("make-current");

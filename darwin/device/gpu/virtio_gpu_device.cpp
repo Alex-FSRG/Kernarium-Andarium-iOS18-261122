@@ -8,6 +8,9 @@
 
 #if UML_GPU_DEVICE_TESTING
 #include "virtio_gpu_device_testing.hpp"
+#else
+#include "host_gl_provider.hpp"
+#include <string>
 #endif
 
 #include <algorithm>
@@ -62,8 +65,11 @@ namespace {
         headerPaddingIsZero(header);
 }
 
-/* The software renderer of the iOS Simulator has no Vulkan driver, so the
- * device offers no Venus capset there and refuses a guest that asks for one. */
+/* Builds without Venus (the iOS Simulator software renderer and the iOS 18
+ * device Metal 3 / MoltenVK Virgl renderer) have no Venus render server, so
+ * the device offers no Venus capset there and refuses a guest that asks for
+ * one. Advertising Venus without a backing capset causes Linux virtio_gpu's
+ * GET_CAPSET_INFO probe to time out and drop every 3D capset for the boot. */
 #if UML_GPU_DEVICE_TESTING
 #define UML_GPU_RENDERER dependencies_
 #define UML_GPU_DISPLAY dependencies_
@@ -71,7 +77,7 @@ namespace {
 #else
 #define UML_GPU_RENDERER renderer_
 #define UML_GPU_DISPLAY display_
-#define UML_GPU_VENUS_OFFERED (UML_GPU_SOFTWARE_RENDERER == 0)
+#define UML_GPU_VENUS_OFFERED (UML_GPU_HAS_VENUS != 0)
 #endif
 /* What the guest's contexts hold of the host GPU's memory (the display keeps
  * it, since the display outlives this connection). */
@@ -1154,8 +1160,17 @@ std::vector<std::uint8_t> VirtioGpuDevice::capsetInfo(
                 ? protocol::virgl2CapsetId
                 : protocol::venusCapsetId;
         const auto result = rendererCapset(information.capsetId);
-        if (const auto* error = std::get_if<protocol::GpuResponse>(&result))
+        if (const auto* error = std::get_if<protocol::GpuResponse>(&result)) {
+#if !UML_GPU_DEVICE_TESTING
+            writeGpuDiagnostic(
+                "virtio-gpu-capset-info-error",
+                "index=" + std::to_string(request.capsetIndex) +
+                    " id=" + std::to_string(information.capsetId) +
+                    " response=" +
+                    std::to_string(static_cast<std::uint32_t>(*error)));
+#endif
             return response(request.header, *error);
+        }
         const auto& virglCapset = std::get<VirglRenderer::Capset>(result);
         information.maximumVersion = virglCapset.maximumVersion;
         information.maximumSize =
@@ -1177,8 +1192,17 @@ std::vector<std::uint8_t> VirtioGpuDevice::capset(
             request.header, protocol::GpuResponse::errorInvalidParameter);
     }
     const auto result = rendererCapset(request.capsetId);
-    if (const auto* error = std::get_if<protocol::GpuResponse>(&result))
+    if (const auto* error = std::get_if<protocol::GpuResponse>(&result)) {
+#if !UML_GPU_DEVICE_TESTING
+        writeGpuDiagnostic(
+            "virtio-gpu-capset-error",
+            "id=" + std::to_string(request.capsetId) +
+                " version=" + std::to_string(request.version) +
+                " response=" +
+                std::to_string(static_cast<std::uint32_t>(*error)));
+#endif
         return response(request.header, *error);
+    }
     const auto& virglCapset = std::get<VirglRenderer::Capset>(result);
     if (request.version > virglCapset.maximumVersion)
         return response(
@@ -1458,16 +1482,38 @@ std::vector<std::uint8_t> VirtioGpuDevice::processInternal(
             return response(
                 *header, protocol::GpuResponse::errorOutOfMemory);
         }
-        if (UML_GPU_RENDERER.createContext(
+        if (const int createResult = UML_GPU_RENDERER.createContext(
                 create->header.contextId,
                 rendererContextInit,
-                debugName) != 0) {
+                debugName);
+            createResult != 0) {
+#if !UML_GPU_DEVICE_TESTING
+            static std::atomic_uint32_t loggedFailures {0};
+            if (loggedFailures.fetch_add(1, std::memory_order_relaxed) < 16) {
+                writeGpuDiagnostic(
+                    "virtio-gpu-context-create-error",
+                    "id=" + std::to_string(create->header.contextId) +
+                        " capset=" + std::to_string(rendererContextInit) +
+                        " result=" + std::to_string(createResult) +
+                        " name=" + std::string(debugName));
+            }
+#endif
             UML_GPU_LEDGER.contextDestroyed(create->header.contextId);
             contexts_.erase(create->header.contextId);
             venusContexts_.erase(create->header.contextId);
             return response(
                 *header, protocol::GpuResponse::errorInvalidContext);
         }
+#if !UML_GPU_DEVICE_TESTING
+        static std::atomic_bool loggedFirstContext {false};
+        if (!loggedFirstContext.exchange(true, std::memory_order_relaxed)) {
+            writeGpuDiagnostic(
+                "virtio-gpu-context-create",
+                "first_id=" + std::to_string(create->header.contextId) +
+                    " capset=" + std::to_string(rendererContextInit) +
+                    " name=" + std::string(debugName));
+        }
+#endif
         return success;
     }
 
@@ -1598,9 +1644,28 @@ std::vector<std::uint8_t> VirtioGpuDevice::processInternal(
                 submit->size,
                 submitResult,
                 venusContexts_.contains(header->contextId) ? 1U : 0U);
+#if !UML_GPU_DEVICE_TESTING
+            static std::atomic_uint32_t loggedSubmitFailures {0};
+            if (loggedSubmitFailures.fetch_add(1, std::memory_order_relaxed) < 16) {
+                writeGpuDiagnostic(
+                    "virtio-gpu-submit3d-error",
+                    "context=" + std::to_string(header->contextId) +
+                        " bytes=" + std::to_string(submit->size) +
+                        " result=" + std::to_string(submitResult));
+            }
+#endif
             return response(
                 *header, protocol::GpuResponse::errorInvalidContext);
         }
+#if !UML_GPU_DEVICE_TESTING
+        static std::atomic_bool loggedFirstSubmit {false};
+        if (!loggedFirstSubmit.exchange(true, std::memory_order_relaxed)) {
+            writeGpuDiagnostic(
+                "virtio-gpu-submit3d",
+                "first_context=" + std::to_string(header->contextId) +
+                    " bytes=" + std::to_string(submit->size));
+        }
+#endif
         if ((header->flags & protocol::gpuFlagFence) != 0 &&
             !completeFence(*header, fenceCookie, deferredFence)) {
             return response(
@@ -2545,6 +2610,17 @@ std::vector<std::uint8_t> VirtioGpuDevice::processInternal(
                 nativeTexture.bottomUp ? 1 : 0,
                 presentAccepted(outcome) ? "metal" : "cpu",
                 presentOutcomeName(outcome));
+#if !UML_GPU_DEVICE_TESTING
+            static std::atomic_bool loggedFirstVirglFlush {false};
+            if (!loggedFirstVirglFlush.exchange(true, std::memory_order_relaxed)) {
+                writeGpuDiagnostic(
+                    "virtio-gpu-3d-flush",
+                    "kind=virgl resource=" + std::to_string(flush->resourceId) +
+                        " lookup=" + std::to_string(textureResult) +
+                        " path=" + (presentAccepted(outcome) ? "metal" : "cpu") +
+                        " outcome=" + presentOutcomeName(outcome));
+            }
+#endif
             if (presentAccepted(outcome)) {
                 /* A dropped frame is success for the guest: it renders on its
                  * own timeline and the host presents the newest frame it can. */
@@ -2633,6 +2709,17 @@ std::vector<std::uint8_t> VirtioGpuDevice::processInternal(
                     nativeTexture.bottomUp ? 1 : 0,
                     presentAccepted(outcome) ? "metal" : "readback",
                     presentOutcomeName(outcome));
+#if !UML_GPU_DEVICE_TESTING
+                static std::atomic_bool loggedFirstBlobFlush {false};
+                if (!loggedFirstBlobFlush.exchange(true, std::memory_order_relaxed)) {
+                    writeGpuDiagnostic(
+                        "virtio-gpu-3d-flush",
+                        "kind=blob resource=" + std::to_string(flush->resourceId) +
+                            " lookup=" + std::to_string(textureResult) +
+                            " path=" + (presentAccepted(outcome) ? "metal" : "readback") +
+                            " outcome=" + presentOutcomeName(outcome));
+                }
+#endif
                 if (presentAccepted(outcome))
                     return success;
 #else

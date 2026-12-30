@@ -10,6 +10,12 @@ import UIKit
 nonisolated final class ConsoleSink: @unchecked Sendable {
     private let lock = NSLock()
     private var scanner = ConsoleScanner()
+    #if !APP_STORE
+    private var pendingLine = ""
+    private var tailLines: [String] = []
+    private static let maximumTailLines = 80
+    private static let maximumLineCharacters = 512
+    #endif
     private let report: @Sendable ([BootMilestone], Bool, Bool) -> Void
 
     /// `report` gets the milestones a chunk completes, whether Android
@@ -22,17 +28,56 @@ nonisolated final class ConsoleSink: @unchecked Sendable {
     /// The guest restarted itself in place (`LiveRuntime.guestRestarted`): the
     /// text that follows is another boot's.
     func restarted() {
-        lock.withLock { scanner.beginBoot() }
+        lock.withLock {
+            scanner.beginBoot()
+            #if !APP_STORE
+            pendingLine.removeAll(keepingCapacity: true)
+            tailLines.removeAll(keepingCapacity: true)
+            #endif
+        }
     }
 
     func feed(_ data: Data) {
         let (found, completed, recovery) = lock.withLock { () -> ([BootMilestone], Bool, Bool) in
             let before = (scanner.bootCompletedCount, scanner.recoveryStartedCount)
             let found = scanner.feed(data)
+            #if !APP_STORE
+            appendTailLocked(String(decoding: data, as: UTF8.self))
+            #endif
             return (found, scanner.bootCompletedCount > before.0, scanner.recoveryStartedCount > before.1)
         }
         if !found.isEmpty || completed || recovery { report(found, completed, recovery) }
     }
+
+    #if !APP_STORE
+    func tailText() -> String {
+        lock.withLock {
+            var lines = tailLines
+            let trimmed = pendingLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { lines.append(trimmed) }
+            return lines.joined(separator: "\n")
+        }
+    }
+
+    private func appendTailLocked(_ text: String) {
+        for scalar in text.unicodeScalars {
+            if scalar == "\n" || scalar == "\r" {
+                let trimmed = pendingLine.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty {
+                    tailLines.append(trimmed)
+                    if tailLines.count > Self.maximumTailLines {
+                        tailLines.removeFirst(tailLines.count - Self.maximumTailLines)
+                    }
+                }
+                pendingLine.removeAll(keepingCapacity: true)
+            } else if pendingLine.count < Self.maximumLineCharacters {
+                if scalar.value >= 0x20 || scalar == "\t" {
+                    pendingLine.unicodeScalars.append(scalar)
+                }
+            }
+        }
+    }
+    #endif
 }
 
 /// A run the model asked for, waiting for the disk and the display.
@@ -1088,6 +1133,24 @@ final class LiveRuntime: RuntimeDriver {
         stopThermalObservation()
         kernarium_runtime_loader_set_restart_handler(nil)
         kernarium_runtime_loader_set_console_output_handler(nil)
+        #if !APP_STORE
+        if (result != 0 || !reachedBootCompleted || userStopped),
+           let recordURL = sessionRecord,
+           let tail = console?.tailText(),
+           !tail.isEmpty {
+            let probePath = recordURL.path + ".probe.txt"
+            let section = "\n--- Guest console tail ---\n" + tail + "\n"
+            if let data = section.data(using: .utf8) {
+                if let handle = FileHandle(forWritingAtPath: probePath) {
+                    _ = try? handle.seekToEnd()
+                    try? handle.write(contentsOf: data)
+                    try? handle.close()
+                } else {
+                    try? data.write(to: URL(fileURLWithPath: probePath), options: .atomic)
+                }
+            }
+        }
+        #endif
         console = nil
         pause.guestDidEnd()
         runStop = nil

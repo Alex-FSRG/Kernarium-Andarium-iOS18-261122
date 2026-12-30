@@ -622,6 +622,56 @@ VirglRenderer::Capset VirglRenderer::capset(std::uint32_t capsetId) const
         throw std::runtime_error(
             "Virgl capset requested an unavailable host GL entry point");
     }
+#if !UML_GPU_SOFTWARE_RENDERER && !UML_GPU_HAS_VENUS
+    if ((capsetId == virglCapsetId || capsetId == virgl2CapsetId) &&
+        result.data.size() >= sizeof(virgl_caps_v1)) {
+        // Querying transform-feedback limits during virgl_renderer_fill_caps()
+        // on a MoltenVK host context without VK_EXT_transform_feedback can
+        // leave a GL_INVALID_ENUM error on context 0; clear it so later guest
+        // GL error checks start clean.
+        while (glGetError() != GL_NO_ERROR) {
+        }
+        virgl_caps_v1 v1 {};
+        std::memcpy(&v1, result.data.data(), sizeof(v1));
+        const std::uint32_t rawStreamout = v1.max_streamout_buffers;
+        // MoltenVK on iOS 18 Metal 3 lacks VK_EXT_transform_feedback, so Zink
+        // reports max_stream_output_buffers == 0. Guest Mesa requires
+        // EXT_transform_feedback (at least 4 streamout buffers) to expose
+        // OpenGL ES 3.0+, which Android 17's SurfaceFlinger/SkiaGL needs.
+        // Our Mesa Zink patch guards streamout target binding and draws as
+        // safe no-ops when have_EXT_transform_feedback is absent.
+        if (v1.max_streamout_buffers == 0) {
+            v1.max_streamout_buffers = 4;
+            std::memcpy(result.data.data(), &v1, sizeof(v1));
+        }
+        static std::atomic_uint32_t loggedCapsets {0};
+        const std::uint32_t bit = 1U << capsetId;
+        if ((loggedCapsets.fetch_or(bit, std::memory_order_relaxed) & bit) == 0) {
+            static_assert(sizeof(v1.bset) == sizeof(std::uint32_t));
+            std::uint32_t bsetRaw = 0;
+            std::memcpy(&bsetRaw, &v1.bset, sizeof(bsetRaw));
+            std::string detail =
+                "id=" + std::to_string(capsetId) +
+                " max_ver=" + std::to_string(result.maximumVersion) +
+                " size=" + std::to_string(result.data.size()) +
+                " v1_max_ver=" + std::to_string(v1.max_version) +
+                " glsl=" + std::to_string(v1.glsl_level) +
+                " streamout_raw=" + std::to_string(rawStreamout) +
+                " streamout_out=" + std::to_string(v1.max_streamout_buffers) +
+                " rt=" + std::to_string(v1.max_render_targets) +
+                " samples=" + std::to_string(v1.max_samples) +
+                " bset=" + std::to_string(bsetRaw);
+            if (capsetId == virgl2CapsetId &&
+                result.data.size() >= sizeof(virgl_caps_v2)) {
+                virgl_caps_v2 v2 {};
+                std::memcpy(&v2, result.data.data(), sizeof(v2));
+                detail += " caps=" + std::to_string(v2.capability_bits) +
+                    " caps_v2=" + std::to_string(v2.capability_bits_v2);
+            }
+            writeGpuDiagnostic("virgl-capset", detail);
+        }
+    }
+#endif
     return result;
 }
 

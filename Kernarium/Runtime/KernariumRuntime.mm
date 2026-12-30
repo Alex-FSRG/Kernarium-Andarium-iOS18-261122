@@ -2444,8 +2444,10 @@ int runtimeRun(
             // The host GL provider runs below the Swift report layer. Give it
             // the same append-only probe file used by the runtime boundary
             // diagnostics so EGL/Virgl failures are visible in Copy report.
+            // Start each run with a fresh file so Copy report shows this run.
             const std::string gpuProbePath =
                 request.sessionRecordPath + ".probe.txt";
+            (void)::unlink(gpuProbePath.c_str());
             (void)::setenv("UML_GPU_DIAGNOSTICS_PATH",
                 gpuProbePath.c_str(), 1);
         }

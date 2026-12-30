@@ -238,12 +238,14 @@ point and Retina geometry is in
 
 ## Vulkan
 
-Every GPU build advertises guest Vulkan except the iOS Simulator's [software
-renderer](#ios-simulator-software-renderer), which has no Vulkan driver. Venus
-runs over the packaged KosmicKrisp on Metal, and the guest reaches the host ring
-through the kernel's vhost-user shared-memory aperture. The device of every
-other build always offers the Venus capset, blob resources, and that aperture;
-no runtime switch withholds them.
+macOS GPU builds advertise guest Vulkan through Venus over the packaged
+KosmicKrisp on Metal 4, and the guest reaches the host ring through the
+kernel's vhost-user shared-memory aperture. The iOS device build (Zink on
+MoltenVK over Metal 3, iOS 18 compatible) and the iOS Simulator's [software
+renderer](#ios-simulator-software-renderer) compile virglrenderer without
+Venus, so the device offers only the Virgl capsets and refuses a Venus
+context. On macOS the device always offers the Venus capset, blob resources,
+and that aperture; no runtime switch withholds them.
 
 Venus exposes KosmicKrisp's real version, extensions, features, properties,
 formats, queues, limits, and memory model, with no injected extension or forced
