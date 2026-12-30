@@ -64,6 +64,11 @@ final class AndariumHostingController<Content: View>: UIHostingController<Conten
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    // Explicit unoptimized deinit avoids a Swift 6.3 EarlyPerfInliner crash
+    // on the synthesized deinit of a generic UIHostingController subclass.
+    @_optimize(none)
+    deinit {}
+
     /// Whether the interface turns with the device: an iPad's does, an
     /// iPhone's is portrait-only, and a folding iPhone's inner display turns
     /// while its cover does not (`FoldPose.interfaceRotates`); a guest that
