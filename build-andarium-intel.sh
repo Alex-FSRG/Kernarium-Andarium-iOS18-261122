@@ -387,6 +387,7 @@ build_gnu_autotools_package()
 	local src_dir="$work/${name}-${version}"
 	[ -d "$src_dir" ] || fail "expected extracted directory not found: $src_dir"
 
+	local host_cppflags="-isysroot $MACOS_SDK_PATH"
 	local host_cflags="-arch x86_64 -isysroot $MACOS_SDK_PATH -O2 -Wno-error -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-function-pointer-types"
 	local host_ldflags="-arch x86_64 -isysroot $MACOS_SDK_PATH"
 	local m4_bin=""
@@ -400,8 +401,10 @@ build_gnu_autotools_package()
 			export M4="$m4_bin"
 		fi
 		env \
+			SDKROOT="$MACOS_SDK_PATH" \
 			CC="$HOST_CC" \
 			CXX="$HOST_CXX" \
+			CPPFLAGS="$host_cppflags" \
 			CFLAGS="$host_cflags" \
 			CXXFLAGS="$host_cflags" \
 			LDFLAGS="$host_ldflags" \
@@ -410,8 +413,8 @@ build_gnu_autotools_package()
 				--prefix="$HOST_TOOLS_DIR" \
 				--disable-dependency-tracking \
 				"$@"
-		"$SYS_MAKE" -j "$JOBS"
-		"$SYS_MAKE" install
+		env SDKROOT="$MACOS_SDK_PATH" "$SYS_MAKE" -j "$JOBS"
+		env SDKROOT="$MACOS_SDK_PATH" "$SYS_MAKE" install
 	)
 	rm -rf "$work"
 	[ -x "$HOST_TOOLS_DIR/bin/$check_bin" ] || fail "$name build did not install $HOST_TOOLS_DIR/bin/$check_bin"
