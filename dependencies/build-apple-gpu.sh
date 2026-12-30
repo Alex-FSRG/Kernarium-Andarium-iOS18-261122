@@ -332,6 +332,17 @@ else
 	MESA_MACHINE_ARGS=
 fi
 
+if [ "$USE_MOLTENVK" -eq 1 ]; then
+	# MoltenVK's mvk_vulkan.h defines VK_USE_PLATFORM_IOS_MVK on iOS after
+	# Mesa has already included <vulkan/vulkan.h> (with -Dplatforms=macos),
+	# leaving vulkan_ios.h unincluded while vk_dispatch_table.h emits
+	# PFN_vkCreateIOSSurfaceMVK. Define it up front so every Mesa unit
+	# includes vulkan_ios.h and agrees on vk_instance_dispatch_table layout.
+	MOLTENVK_PLATFORM_DEFINE=", '-DVK_USE_PLATFORM_IOS_MVK'"
+else
+	MOLTENVK_PLATFORM_DEFINE=
+fi
+
 cat > "$EPOXY_CROSS" <<EOF
 [properties]
 needs_exe_wrapper = true
@@ -340,10 +351,10 @@ needs_exe_wrapper = true
 # Mesa's u_endian.h can take the HAVE_ENDIAN_H branch before its Apple
 # branch when building against the iOS SDK. Explicitly describe the ARM64
 # target's byte order so every target C/C++ translation unit agrees.
-c_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include', '-DUTIL_ARCH_LITTLE_ENDIAN=1', '-DUTIL_ARCH_BIG_ENDIAN=0']
-cpp_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include', '-DUTIL_ARCH_LITTLE_ENDIAN=1', '-DUTIL_ARCH_BIG_ENDIAN=0']
-objc_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include']
-objcpp_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include']
+c_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include', '-DUTIL_ARCH_LITTLE_ENDIAN=1', '-DUTIL_ARCH_BIG_ENDIAN=0'$MOLTENVK_PLATFORM_DEFINE]
+cpp_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include', '-DUTIL_ARCH_LITTLE_ENDIAN=1', '-DUTIL_ARCH_BIG_ENDIAN=0'$MOLTENVK_PLATFORM_DEFINE]
+objc_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include'$MOLTENVK_PLATFORM_DEFINE]
+objcpp_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-I$STAGE/include'$MOLTENVK_PLATFORM_DEFINE]
 c_link_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-L$STAGE/lib'$OBJC_RUNTIME_LINK]
 cpp_link_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-L$STAGE/lib'$OBJC_RUNTIME_LINK]
 objc_link_args = ['-arch', 'arm64', '-target', '$TARGET', '-isysroot', '$SDK_ROOT', '-L$STAGE/lib'$OBJC_RUNTIME_LINK]
