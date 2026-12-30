@@ -933,25 +933,29 @@ class ConfigParityTests(unittest.TestCase):
                 self.assertEqual(shell.returncode == 0, not problems, (shell.stderr, problems))
 
 
-PROJECT = REPOSITORY / "Andarium/Andarium.xcodeproj/project.xcproj"
+PROJECT = REPOSITORY / "Andarium/Andarium.xcodeproj/project.pbxproj"
 
 
 def build_phase(name: str) -> dict:
-    """The named script phase of the Andarium project (the format is JSON with trailing commas)."""
-    project = json.loads(re.sub(r",(\s*[}\]])", r"\1", PROJECT.read_text(encoding="utf-8")))
+    """The named shell-script build phase of the Andarium project."""
+    text = PROJECT.read_text(encoding="utf-8")
     found = []
-
-    def walk(value) -> None:
-        if isinstance(value, dict):
-            if value.get("kind") == "script" and value.get("name") == name:
-                found.append(value)
-            for item in value.values():
-                walk(item)
-        elif isinstance(value, list):
-            for item in value:
-                walk(item)
-
-    walk(project)
+    for match in re.finditer(
+        r"isa = PBXShellScriptBuildPhase;(?P<body>.*?)\n\t\t\};",
+        text,
+        re.DOTALL,
+    ):
+        body = match["body"]
+        name_match = re.search(r'\bname = "(?P<n>(?:[^"\\]|\\.)*)";|\bname = (?P<u_n>[^;\s]+);', body)
+        if not name_match:
+            continue
+        phase_name = json.loads(f'"{name_match["n"]}"') if name_match["n"] is not None else name_match["u_n"]
+        if phase_name != name:
+            continue
+        script_match = re.search(r'\bshellScript = "(?P<s>(?:[^"\\]|\\.)*)";', body)
+        if not script_match:
+            raise AssertionError(f"build phase {name} has no shellScript")
+        found.append({"kind": "script", "name": phase_name, "script": json.loads(f'"{script_match["s"]}"')})
     if len(found) != 1:
         raise AssertionError(f"expected one build phase named {name}, found {len(found)}")
     return found[0]

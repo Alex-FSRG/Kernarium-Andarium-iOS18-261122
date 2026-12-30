@@ -1,0 +1,1770 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B10000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000004 /* PrivacyInfo.xcprivacy */; };
+		B10000000000000000000002 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000A /* Localizable.xcstrings */; };
+		B10000000000000000000003 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000A /* Localizable.xcstrings */; };
+		B10000000000000000000004 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000B /* InfoPlist.xcstrings */; };
+		B10000000000000000000005 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000B /* InfoPlist.xcstrings */; };
+		B10000000000000000000006 /* WhatsNew.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000C /* WhatsNew.xcstrings */; };
+		B10000000000000000000007 /* WhatsNew.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000C /* WhatsNew.xcstrings */; };
+		B10000000000000000000008 /* JIT.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000D /* JIT.xcstrings */; };
+		B10000000000000000000009 /* JIT.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000D /* JIT.xcstrings */; };
+		B1000000000000000000000A /* Feedback.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000E /* Feedback.xcstrings */; };
+		B1000000000000000000000B /* Feedback.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000E /* Feedback.xcstrings */; };
+		B1000000000000000000000C /* TipJar.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000F /* TipJar.xcstrings */; };
+		B1000000000000000000000D /* TipJar.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000000000F /* TipJar.xcstrings */; };
+		B1000000000000000000000E /* Review.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000010 /* Review.xcstrings */; };
+		B1000000000000000000000F /* Review.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000010 /* Review.xcstrings */; };
+		B10000000000000000000010 /* StoreLink.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000011 /* StoreLink.xcstrings */; };
+		B10000000000000000000011 /* StoreLink.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000011 /* StoreLink.xcstrings */; };
+		B10000000000000000000012 /* FollowX.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000012 /* FollowX.xcstrings */; };
+		B10000000000000000000013 /* FollowX.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000012 /* FollowX.xcstrings */; };
+		B10000000000000000000014 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000013 /* AppShortcuts.xcstrings */; };
+		B10000000000000000000015 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000013 /* AppShortcuts.xcstrings */; };
+		B10000000000000000000016 /* KRuntime_Android_6_18_4K.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C30000000000000000000014 /* KRuntime_Android_6_18_4K.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000017 /* MesaEGL.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C30000000000000000000015 /* MesaEGL.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000018 /* MesaGallium.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C30000000000000000000016 /* MesaGallium.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000019 /* LibZstd.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = C30000000000000000000018 /* LibZstd.xcframework */; };
+		B1000000000000000000001A /* andarium-system in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000019 /* andarium-system */; };
+		B1000000000000000000001B /* AndariumCore in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000001 /* AndariumCore */; };
+		B1000000000000000000001C /* GuestHostCore in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000002 /* GuestHostCore */; };
+		B1000000000000000000001D /* AndariumCore in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000003 /* AndariumCore */; };
+		B1000000000000000000001E /* AndariumCoreTestSupport in Embed Test Support */ = {isa = PBXBuildFile; productRef = E20000000000000000000004 /* AndariumCoreTestSupport */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		B1000000000000000000001F /* AndariumCoreTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000004 /* AndariumCoreTestSupport */; };
+		B10000000000000000000020 /* GuestHostCore in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000005 /* GuestHostCore */; };
+		B10000000000000000000021 /* AndariumCore in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000006 /* AndariumCore */; };
+		B10000000000000000000022 /* GuestHostCore in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000007 /* GuestHostCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B70000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000007;
+			remoteInfo = Andarium;
+		};
+		B70000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000007;
+			remoteInfo = Andarium;
+		};
+		B70000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000006;
+			remoteInfo = AndariumPreview;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B20000000000000000000001 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				B10000000000000000000016 /* KRuntime_Android_6_18_4K.xcframework in Embed Frameworks */,
+				B10000000000000000000017 /* MesaEGL.xcframework in Embed Frameworks */,
+				B10000000000000000000018 /* MesaGallium.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B20000000000000000000002 /* Embed Test Support */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				B1000000000000000000001E /* AndariumCoreTestSupport in Embed Test Support */,
+			);
+			name = "Embed Test Support";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		C30000000000000000000001 /* Andarium.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Andarium.entitlements; sourceTree = "<group>"; };
+		C30000000000000000000002 /* Andarium-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Andarium-Bridging-Header.h"; sourceTree = "<group>"; };
+		C30000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C30000000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C30000000000000000000005 /* Andarium.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Andarium.xcconfig; sourceTree = "<group>"; };
+		C30000000000000000000006 /* Feedback.local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Feedback.local.xcconfig.example; sourceTree = "<group>"; };
+		C30000000000000000000007 /* TipJar.local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = TipJar.local.xcconfig.example; sourceTree = "<group>"; };
+		C30000000000000000000008 /* Review.local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Review.local.xcconfig.example; sourceTree = "<group>"; };
+		C30000000000000000000009 /* Developer.local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Developer.local.xcconfig.example; sourceTree = "<group>"; };
+		C3000000000000000000000A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		C3000000000000000000000B /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		C3000000000000000000000C /* WhatsNew.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WhatsNew.xcstrings; sourceTree = "<group>"; };
+		C3000000000000000000000D /* JIT.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = JIT.xcstrings; sourceTree = "<group>"; };
+		C3000000000000000000000E /* Feedback.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Feedback.xcstrings; sourceTree = "<group>"; };
+		C3000000000000000000000F /* TipJar.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = TipJar.xcstrings; sourceTree = "<group>"; };
+		C30000000000000000000010 /* Review.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Review.xcstrings; sourceTree = "<group>"; };
+		C30000000000000000000011 /* StoreLink.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = StoreLink.xcstrings; sourceTree = "<group>"; };
+		C30000000000000000000012 /* FollowX.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = FollowX.xcstrings; sourceTree = "<group>"; };
+		C30000000000000000000013 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
+		C30000000000000000000014 /* KRuntime_Android_6_18_4K.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KRuntime_Android_6_18_4K.xcframework; path = "../.build/kernarium-xcframeworks/KRuntime_Android_6_18_4K.xcframework"; sourceTree = SOURCE_ROOT; };
+		C30000000000000000000015 /* MesaEGL.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MesaEGL.xcframework; path = "../.build/kernarium-xcframeworks/MesaEGL.xcframework"; sourceTree = SOURCE_ROOT; };
+		C30000000000000000000016 /* MesaGallium.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MesaGallium.xcframework; path = "../.build/kernarium-xcframeworks/MesaGallium.xcframework"; sourceTree = SOURCE_ROOT; };
+		C30000000000000000000017 /* MoltenVK.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MoltenVK.xcframework; path = "../.build/kernarium-xcframeworks/MoltenVK.xcframework"; sourceTree = SOURCE_ROOT; };
+		C30000000000000000000018 /* LibZstd.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = LibZstd.xcframework; path = "../.build/kernarium-xcframeworks/LibZstd.xcframework"; sourceTree = SOURCE_ROOT; };
+		C30000000000000000000019 /* andarium-system */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "andarium-system"; path = "../.build/andarium-system"; sourceTree = SOURCE_ROOT; };
+		2B57E994CA98B64648047DE5 /* Andarium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Andarium.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F7B7BE3141FE6623A0E4497E /* AndariumPreview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AndariumPreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE75CA0B879FBA6ECC773C6A /* AndariumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AndariumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D6B3E8A1C5F7092A3B4C5D6 /* AndariumUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AndariumUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C4E1A7D20B9F38E65A1D7C40 /* AndariumPreviewUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AndariumPreviewUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		C10000000000000000000001 /* Andarium/Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Andarium/Shared;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000002 /* Andarium/Preview */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Andarium/Preview;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000003 /* Andarium/Live */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Andarium/Live;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000004 /* GuestHost */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = GuestHost;
+			path = ../GuestHost/Sources;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000005 /* AndariumTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AndariumTests;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000006 /* AndariumUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AndariumUITests;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000007 /* AndariumPreviewUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AndariumPreviewUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B30000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000019 /* LibZstd.xcframework in Frameworks */,
+				B1000000000000000000001B /* AndariumCore in Frameworks */,
+				B1000000000000000000001C /* GuestHostCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B30000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1000000000000000000001D /* AndariumCore in Frameworks */,
+				B1000000000000000000001F /* AndariumCoreTestSupport in Frameworks */,
+				B10000000000000000000020 /* GuestHostCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B30000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B30000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000021 /* AndariumCore in Frameworks */,
+				B10000000000000000000022 /* GuestHostCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B30000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA0100000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				C10000000000000000000001 /* Andarium/Shared */,
+				C10000000000000000000002 /* Andarium/Preview */,
+				C10000000000000000000003 /* Andarium/Live */,
+				C10000000000000000000004 /* GuestHost */,
+				C10000000000000000000005 /* AndariumTests */,
+				C10000000000000000000006 /* AndariumUITests */,
+				C10000000000000000000007 /* AndariumPreviewUITests */,
+				C20000000000000000000001 /* Config */,
+				C20000000000000000000002 /* Localization */,
+				C20000000000000000000003 /* Frameworks */,
+				C30000000000000000000019 /* andarium-system */,
+				C20000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C20000000000000000000001 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				C30000000000000000000001 /* Andarium.entitlements */,
+				C30000000000000000000002 /* Andarium-Bridging-Header.h */,
+				C30000000000000000000003 /* Info.plist */,
+				C30000000000000000000004 /* PrivacyInfo.xcprivacy */,
+				C30000000000000000000005 /* Andarium.xcconfig */,
+				C30000000000000000000006 /* Feedback.local.xcconfig.example */,
+				C30000000000000000000007 /* TipJar.local.xcconfig.example */,
+				C30000000000000000000008 /* Review.local.xcconfig.example */,
+				C30000000000000000000009 /* Developer.local.xcconfig.example */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		C20000000000000000000002 /* Localization */ = {
+			isa = PBXGroup;
+			children = (
+				C3000000000000000000000A /* Localizable.xcstrings */,
+				C3000000000000000000000B /* InfoPlist.xcstrings */,
+				C3000000000000000000000C /* WhatsNew.xcstrings */,
+				C3000000000000000000000D /* JIT.xcstrings */,
+				C3000000000000000000000E /* Feedback.xcstrings */,
+				C3000000000000000000000F /* TipJar.xcstrings */,
+				C30000000000000000000010 /* Review.xcstrings */,
+				C30000000000000000000011 /* StoreLink.xcstrings */,
+				C30000000000000000000012 /* FollowX.xcstrings */,
+				C30000000000000000000013 /* AppShortcuts.xcstrings */,
+			);
+			path = Localization;
+			sourceTree = "<group>";
+		};
+		C20000000000000000000003 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				C30000000000000000000014 /* KRuntime_Android_6_18_4K.xcframework */,
+				C30000000000000000000015 /* MesaEGL.xcframework */,
+				C30000000000000000000016 /* MesaGallium.xcframework */,
+				C30000000000000000000017 /* MoltenVK.xcframework */,
+				C30000000000000000000018 /* LibZstd.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		C20000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2B57E994CA98B64648047DE5 /* Andarium.app */,
+				F7B7BE3141FE6623A0E4497E /* AndariumPreview.app */,
+				AE75CA0B879FBA6ECC773C6A /* AndariumTests.xctest */,
+				4D6B3E8A1C5F7092A3B4C5D6 /* AndariumUITests.xctest */,
+				C4E1A7D20B9F38E65A1D7C40 /* AndariumPreviewUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000007 /* Andarium */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D20000000000000000000001 /* Build configuration list for PBXNativeTarget "Andarium" */;
+			buildPhases = (
+				B60000000000000000000001 /* Check Mac run location */,
+				B60000000000000000000002 /* Check developer artwork inputs */,
+				B50000000000000000000001 /* Sources */,
+				B30000000000000000000001 /* Frameworks */,
+				B40000000000000000000001 /* Resources */,
+				B20000000000000000000001 /* Embed Frameworks */,
+				B60000000000000000000003 /* Embed MoltenVK (device only) */,
+				B60000000000000000000004 /* Embed UmlArm64Aot (when packaged) */,
+				B60000000000000000000005 /* Check embedded artifacts */,
+				B60000000000000000000006 /* Check App Store bundle */,
+				B60000000000000000000007 /* Check Send feedback */,
+				B60000000000000000000008 /* Check Buy me tokens */,
+				B60000000000000000000009 /* Check Review on the App Store */,
+				B6000000000000000000000A /* Check App Store notice */,
+				B6000000000000000000000B /* Check Follow developer on X */,
+				B6000000000000000000000C /* Check ICP filing number */,
+				B6000000000000000000000D /* Check document pickers */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C10000000000000000000001 /* Andarium/Shared */,
+				C10000000000000000000003 /* Andarium/Live */,
+				C10000000000000000000004 /* GuestHost */,
+			);
+			name = Andarium;
+			packageProductDependencies = (
+				E20000000000000000000001 /* AndariumCore */,
+				E20000000000000000000002 /* GuestHostCore */,
+			);
+			productName = Andarium;
+			productReference = 2B57E994CA98B64648047DE5 /* Andarium.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000008 /* AndariumTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D20000000000000000000002 /* Build configuration list for PBXNativeTarget "AndariumTests" */;
+			buildPhases = (
+				B50000000000000000000002 /* Sources */,
+				B30000000000000000000002 /* Frameworks */,
+				B40000000000000000000002 /* Resources */,
+				B20000000000000000000002 /* Embed Test Support */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B80000000000000000000001 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C10000000000000000000005 /* AndariumTests */,
+			);
+			name = AndariumTests;
+			packageProductDependencies = (
+				E20000000000000000000003 /* AndariumCore */,
+				E20000000000000000000004 /* AndariumCoreTestSupport */,
+				E20000000000000000000005 /* GuestHostCore */,
+			);
+			productName = AndariumTests;
+			productReference = AE75CA0B879FBA6ECC773C6A /* AndariumTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A10000000000000000000009 /* AndariumUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D20000000000000000000003 /* Build configuration list for PBXNativeTarget "AndariumUITests" */;
+			buildPhases = (
+				B50000000000000000000003 /* Sources */,
+				B30000000000000000000003 /* Frameworks */,
+				B40000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B80000000000000000000002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C10000000000000000000006 /* AndariumUITests */,
+			);
+			name = AndariumUITests;
+			packageProductDependencies = (
+			);
+			productName = AndariumUITests;
+			productReference = 4D6B3E8A1C5F7092A3B4C5D6 /* AndariumUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A10000000000000000000006 /* AndariumPreview */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D20000000000000000000004 /* Build configuration list for PBXNativeTarget "AndariumPreview" */;
+			buildPhases = (
+				B50000000000000000000004 /* Sources */,
+				B30000000000000000000004 /* Frameworks */,
+				B40000000000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C10000000000000000000001 /* Andarium/Shared */,
+				C10000000000000000000002 /* Andarium/Preview */,
+			);
+			name = AndariumPreview;
+			packageProductDependencies = (
+				E20000000000000000000006 /* AndariumCore */,
+				E20000000000000000000007 /* GuestHostCore */,
+			);
+			productName = AndariumPreview;
+			productReference = F7B7BE3141FE6623A0E4497E /* AndariumPreview.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000010 /* AndariumPreviewUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D20000000000000000000005 /* Build configuration list for PBXNativeTarget "AndariumPreviewUITests" */;
+			buildPhases = (
+				B50000000000000000000005 /* Sources */,
+				B30000000000000000000005 /* Frameworks */,
+				B40000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B80000000000000000000003 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C10000000000000000000007 /* AndariumPreviewUITests */,
+			);
+			name = AndariumPreviewUITests;
+			packageProductDependencies = (
+			);
+			productName = AndariumPreviewUITests;
+			productReference = C4E1A7D20B9F38E65A1D7C40 /* AndariumPreviewUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					A10000000000000000000007 = {
+						CreatedOnToolsVersion = 26.6;
+						SystemCapabilities = {
+							"com.apple.developer.kernel.extended-virtual-addressing" = {
+								enabled = 1;
+							};
+							"com.apple.developer.kernel.increased-memory-limit" = {
+								enabled = 1;
+							};
+						};
+					};
+					A10000000000000000000008 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = A10000000000000000000007;
+					};
+					A10000000000000000000009 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = A10000000000000000000007;
+					};
+					A10000000000000000000006 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A10000000000000000000010 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = A10000000000000000000006;
+					};
+				};
+			};
+			buildConfigurationList = AA0200000000000000000001 /* Build configuration list for PBXProject "Andarium" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				ja,
+				"zh-Hans",
+				"zh-Hant",
+			);
+			mainGroup = AA0100000000000000000001;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				E10000000000000000000001 /* XCLocalSwiftPackageReference "AndariumCore" */,
+				E10000000000000000000002 /* XCLocalSwiftPackageReference "../GuestHost/Core" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C20000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000007 /* Andarium */,
+				A10000000000000000000008 /* AndariumTests */,
+				A10000000000000000000009 /* AndariumUITests */,
+				A10000000000000000000006 /* AndariumPreview */,
+				A10000000000000000000010 /* AndariumPreviewUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B40000000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
+				B10000000000000000000002 /* Localizable.xcstrings in Resources */,
+				B10000000000000000000004 /* InfoPlist.xcstrings in Resources */,
+				B10000000000000000000006 /* WhatsNew.xcstrings in Resources */,
+				B10000000000000000000008 /* JIT.xcstrings in Resources */,
+				B1000000000000000000000A /* Feedback.xcstrings in Resources */,
+				B1000000000000000000000C /* TipJar.xcstrings in Resources */,
+				B1000000000000000000000E /* Review.xcstrings in Resources */,
+				B10000000000000000000010 /* StoreLink.xcstrings in Resources */,
+				B10000000000000000000012 /* FollowX.xcstrings in Resources */,
+				B10000000000000000000014 /* AppShortcuts.xcstrings in Resources */,
+				B1000000000000000000001A /* andarium-system in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B40000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B40000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B40000000000000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000003 /* Localizable.xcstrings in Resources */,
+				B10000000000000000000005 /* InfoPlist.xcstrings in Resources */,
+				B10000000000000000000007 /* WhatsNew.xcstrings in Resources */,
+				B10000000000000000000009 /* JIT.xcstrings in Resources */,
+				B1000000000000000000000B /* Feedback.xcstrings in Resources */,
+				B1000000000000000000000D /* TipJar.xcstrings in Resources */,
+				B1000000000000000000000F /* Review.xcstrings in Resources */,
+				B10000000000000000000011 /* StoreLink.xcstrings in Resources */,
+				B10000000000000000000013 /* FollowX.xcstrings in Resources */,
+				B10000000000000000000015 /* AppShortcuts.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B40000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B60000000000000000000001 /* Check Mac run location */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check Mac run location";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/env python3 -B \"$SRCROOT/../scripts/check-run-location.py\"\n";
+		};
+		B60000000000000000000002 /* Check developer artwork inputs */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check developer artwork inputs";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "need() {\n  [ -f \"$SRCROOT/Config/Local/$1\" ] || {\n    echo \"error: $2 needs $1 at Andarium/Config/Local/ (Config/Developer.local.xcconfig.example)\" >&2\n    exit 1\n  }\n}\nif [ \"$FOLLOW_X_LOGO_SOURCE\" = local ] && { [ -n \"$FOLLOW_X_HANDLE\" ] || [ -n \"$SHEET_DEVELOPER_X\" ]; }; then\n  need x-logo.svg \"the X logo\"\nfi\nif [ \"$SHEET_ARTWORK_SOURCE\" = local ]; then\n  [ -z \"$SHEET_DEVELOPER_GITHUB\" ] || need github-logo.svg \"the GitHub mark\"\n  [ -z \"$SHEET_DEVELOPER_NAME\" ] || need developer-avatar.jpeg \"the developer's avatar\"\nfi\n";
+		};
+		B60000000000000000000003 /* Embed MoltenVK (device only) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed MoltenVK (device only)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/../Kernarium/scripts/embed-device-framework.sh\" \"$SRCROOT/../.build/kernarium-xcframeworks/MoltenVK.xcframework\"\n";
+		};
+		B60000000000000000000004 /* Embed UmlArm64Aot (when packaged) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed UmlArm64Aot (when packaged)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/../Kernarium/scripts/embed-device-framework.sh\" --optional \"$SRCROOT/../.build/kernarium-xcframeworks/UmlArm64Aot.xcframework\"\n";
+		};
+		B60000000000000000000005 /* Check embedded artifacts */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check embedded artifacts";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) ;; *) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/../scripts/check-embedded-artifacts.py\" --app \"$TARGET_BUILD_DIR/$WRAPPER_NAME\" --android-release --kernel android --aot &&\n/usr/bin/env python3 -B \"$SRCROOT/../scripts/check-no-aot-diagnostics.py\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B60000000000000000000006 /* Check App Store bundle */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Check App Store bundle";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) ;; *) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --configuration \"$CONFIGURATION\" --feedback-address \"$FEEDBACK_ADDRESS\" --feedback-receiver \"$FEEDBACK_RECEIVER\" --tip-products \"$TIP_LITE,$TIP_PRO,$TIP_MAX,$TIP_ULTRA\" --tip-local-products \"$TIP_PRODUCT_LITE,$TIP_PRODUCT_PRO,$TIP_PRODUCT_MAX,$TIP_PRODUCT_ULTRA\" --review-id \"$REVIEW_ID\" --review-local-id \"$REVIEW_APP_ID\" --store-link-id \"$STORE_LINK_ID\" --follow-x-handle \"$FOLLOW_X_HANDLE\" --developer-x-handle \"$DEVELOPER_X_HANDLE\" --developer-name \"$SHEET_DEVELOPER_NAME\" --developer-github \"$SHEET_DEVELOPER_GITHUB\" --developer-x \"$SHEET_DEVELOPER_X\" --developer-local-github \"$DEVELOPER_GITHUB_HANDLE\" --icp-number \"$ICP_NUMBER\" --icp-local-number \"$DEVELOPER_ICP_NUMBER\" --info-source \"$SRCROOT/Config/Info.plist\" --beta-notes \"$SRCROOT/Andarium/Shared/WhatsNew.json\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B60000000000000000000007 /* Check Send feedback */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Check Send feedback";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --feedback --configuration \"$CONFIGURATION\" --feedback-address \"$FEEDBACK_ADDRESS\" --feedback-receiver \"$FEEDBACK_RECEIVER\" --info-source \"$SRCROOT/Config/Info.plist\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B60000000000000000000008 /* Check Buy me tokens */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Assets.car",
+			);
+			name = "Check Buy me tokens";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --tip-jar --configuration \"$CONFIGURATION\" --tip-products \"$TIP_LITE,$TIP_PRO,$TIP_MAX,$TIP_ULTRA\" --tip-local-products \"$TIP_PRODUCT_LITE,$TIP_PRODUCT_PRO,$TIP_PRODUCT_MAX,$TIP_PRODUCT_ULTRA\" --developer-name \"$SHEET_DEVELOPER_NAME\" --developer-github \"$SHEET_DEVELOPER_GITHUB\" --developer-x \"$SHEET_DEVELOPER_X\" --developer-local-github \"$DEVELOPER_GITHUB_HANDLE\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B60000000000000000000009 /* Check Review on the App Store */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Check Review on the App Store";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --review --configuration \"$CONFIGURATION\" --review-id \"$REVIEW_ID\" --review-local-id \"$REVIEW_APP_ID\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B6000000000000000000000A /* Check App Store notice */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Check App Store notice";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --store-link --configuration \"$CONFIGURATION\" --store-link-id \"$STORE_LINK_ID\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B6000000000000000000000B /* Check Follow developer on X */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Assets.car",
+			);
+			name = "Check Follow developer on X";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --follow-x --configuration \"$CONFIGURATION\" --follow-x-handle \"$FOLLOW_X_HANDLE\" --developer-x \"$SHEET_DEVELOPER_X\" --developer-x-handle \"$DEVELOPER_X_HANDLE\" --info-source \"$SRCROOT/Config/Info.plist\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B6000000000000000000000C /* Check ICP filing number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Check ICP filing number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --icp --configuration \"$CONFIGURATION\" --icp-number \"$ICP_NUMBER\" --icp-local-number \"$DEVELOPER_ICP_NUMBER\" --info-source \"$SRCROOT/Config/Info.plist\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+		B6000000000000000000000D /* Check document pickers */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Check document pickers";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "case \"$CONFIGURATION\" in AppStore|TestFlight) exit 0 ;; esac\n/usr/bin/env python3 -B \"$SRCROOT/scripts/check-app-store-bundle.py\" --pickers --configuration \"$CONFIGURATION\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B50000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B80000000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000007 /* Andarium */;
+			targetProxy = B70000000000000000000001 /* PBXContainerItemProxy */;
+		};
+		B80000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000007 /* Andarium */;
+			targetProxy = B70000000000000000000002 /* PBXContainerItemProxy */;
+		};
+		B80000000000000000000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000006 /* AndariumPreview */;
+			targetProxy = B70000000000000000000003 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		D10000000000000000000001 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C30000000000000000000005 /* Andarium.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					JIT.xcstrings,
+					"$(inherited)",
+				);
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"UML_APP_STORE_APPLICATION=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APP_STORE $(inherited)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = AppStore;
+		};
+		D10000000000000000000002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C30000000000000000000005 /* Andarium.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D10000000000000000000003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C30000000000000000000005 /* Andarium.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D10000000000000000000004 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C30000000000000000000005 /* Andarium.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					JIT.xcstrings,
+					"$(inherited)",
+				);
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"UML_APP_STORE_APPLICATION=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APP_STORE TESTFLIGHT $(inherited)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = TestFlight;
+		};
+		D30000000000000000000001 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "$(APP_ICON_NAME)";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Andarium.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Apps running in Andarium use this to connect to devices on your local network, such as printers, media servers and computers, and ADB over network uses it to let a computer on your network connect to Andarium. Internet access doesn't need it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.andarium;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Config/Andarium-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = AppStore;
+		};
+		D30000000000000000000002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "$(APP_ICON_NAME)";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Andarium.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Apps running in Andarium use this to connect to devices on your local network, such as printers, media servers and computers, and ADB over network uses it to let a computer on your network connect to Andarium. Internet access doesn't need it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.andarium;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Config/Andarium-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D30000000000000000000003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "$(APP_ICON_NAME)";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Andarium.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Apps running in Andarium use this to connect to devices on your local network, such as printers, media servers and computers, and ADB over network uses it to let a computer on your network connect to Andarium. Internet access doesn't need it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.andarium;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Config/Andarium-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D30000000000000000000004 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "$(APP_ICON_NAME)";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Andarium.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Apps running in Andarium use this to connect to devices on your local network, such as printers, media servers and computers, and ADB over network uses it to let a computer on your network connect to Andarium. Internet access doesn't need it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.andarium;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Config/Andarium-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = TestFlight;
+		};
+		D30000000000000000000005 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = AndariumTestBundle;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OBJC_BRIDGING_HEADER = "AndariumTests/AndariumTests-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Andarium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Andarium";
+			};
+			name = AppStore;
+		};
+		D30000000000000000000006 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = AndariumTestBundle;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OBJC_BRIDGING_HEADER = "AndariumTests/AndariumTests-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Andarium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Andarium";
+			};
+			name = Debug;
+		};
+		D30000000000000000000007 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = AndariumTestBundle;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OBJC_BRIDGING_HEADER = "AndariumTests/AndariumTests-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Andarium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Andarium";
+			};
+			name = Release;
+		};
+		D30000000000000000000008 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../.build/kernarium-xcframeworks",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = AndariumTestBundle;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OBJC_BRIDGING_HEADER = "AndariumTests/AndariumTests-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Andarium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Andarium";
+			};
+			name = TestFlight;
+		};
+		D30000000000000000000009 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Andarium;
+			};
+			name = AppStore;
+		};
+		D3000000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Andarium;
+			};
+			name = Debug;
+		};
+		D3000000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Andarium;
+			};
+			name = Release;
+		};
+		D3000000000000000000000C /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Andarium;
+			};
+			name = TestFlight;
+		};
+		D3000000000000000000000D /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_ICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_APPICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				FEEDBACK_ADDRESS = "";
+				FOLLOW_X_HANDLE = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				ICP_NUMBER = "";
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REVIEW_ID = "";
+				SHEET_DEVELOPER_GITHUB = "";
+				SHEET_DEVELOPER_NAME = "";
+				SHEET_DEVELOPER_X = "";
+				STORE_LINK_ID = "";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TIP_LITE = "";
+				TIP_MAX = "";
+				TIP_PRO = "";
+				TIP_ULTRA = "";
+				WHATS_NEW_TRACK = BETA;
+			};
+			name = AppStore;
+		};
+		D3000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_ICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_APPICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				FEEDBACK_ADDRESS = "";
+				FOLLOW_X_HANDLE = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				ICP_NUMBER = "";
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REVIEW_ID = "";
+				SHEET_DEVELOPER_GITHUB = "";
+				SHEET_DEVELOPER_NAME = "";
+				SHEET_DEVELOPER_X = "";
+				STORE_LINK_ID = "";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TIP_LITE = "";
+				TIP_MAX = "";
+				TIP_PRO = "";
+				TIP_ULTRA = "";
+				WHATS_NEW_TRACK = BETA;
+			};
+			name = Debug;
+		};
+		D3000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_ICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_APPICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				FEEDBACK_ADDRESS = "";
+				FOLLOW_X_HANDLE = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				ICP_NUMBER = "";
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REVIEW_ID = "";
+				SHEET_DEVELOPER_GITHUB = "";
+				SHEET_DEVELOPER_NAME = "";
+				SHEET_DEVELOPER_X = "";
+				STORE_LINK_ID = "";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TIP_LITE = "";
+				TIP_MAX = "";
+				TIP_PRO = "";
+				TIP_ULTRA = "";
+				WHATS_NEW_TRACK = BETA;
+			};
+			name = Release;
+		};
+		D30000000000000000000010 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_ICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_APPICON_NAME = DuskJade;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				FEEDBACK_ADDRESS = "";
+				FOLLOW_X_HANDLE = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				ICP_NUMBER = "";
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Andarium;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-traditional -undef";
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "$(FEEDBACK_PLIST_DEFINITION) $(TIP_JAR_PLIST_DEFINITION) $(REVIEW_PLIST_DEFINITION) $(STORE_LINK_PLIST_DEFINITION) $(DEVELOPER_PLIST_DEFINITIONS) $(FOLLOW_X_PLIST_DEFINITION) $(ICP_PLIST_DEFINITION)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REVIEW_ID = "";
+				SHEET_DEVELOPER_GITHUB = "";
+				SHEET_DEVELOPER_NAME = "";
+				SHEET_DEVELOPER_X = "";
+				STORE_LINK_ID = "";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TIP_LITE = "";
+				TIP_MAX = "";
+				TIP_PRO = "";
+				TIP_ULTRA = "";
+				WHATS_NEW_TRACK = BETA;
+			};
+			name = TestFlight;
+		};
+		D30000000000000000000011 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreviewUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AndariumPreview;
+			};
+			name = AppStore;
+		};
+		D30000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreviewUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AndariumPreview;
+			};
+			name = Debug;
+		};
+		D30000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreviewUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AndariumPreview;
+			};
+			name = Release;
+		};
+		D30000000000000000000014 /* TestFlight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.imxieyi.AndariumPreviewUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AndariumPreview;
+			};
+			name = TestFlight;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AA0200000000000000000001 /* Build configuration list for PBXProject "Andarium" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D10000000000000000000001 /* AppStore */,
+				D10000000000000000000002 /* Debug */,
+				D10000000000000000000003 /* Release */,
+				D10000000000000000000004 /* TestFlight */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D20000000000000000000001 /* Build configuration list for PBXNativeTarget "Andarium" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D30000000000000000000001 /* AppStore */,
+				D30000000000000000000002 /* Debug */,
+				D30000000000000000000003 /* Release */,
+				D30000000000000000000004 /* TestFlight */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D20000000000000000000002 /* Build configuration list for PBXNativeTarget "AndariumTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D30000000000000000000005 /* AppStore */,
+				D30000000000000000000006 /* Debug */,
+				D30000000000000000000007 /* Release */,
+				D30000000000000000000008 /* TestFlight */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D20000000000000000000003 /* Build configuration list for PBXNativeTarget "AndariumUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D30000000000000000000009 /* AppStore */,
+				D3000000000000000000000A /* Debug */,
+				D3000000000000000000000B /* Release */,
+				D3000000000000000000000C /* TestFlight */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D20000000000000000000004 /* Build configuration list for PBXNativeTarget "AndariumPreview" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D3000000000000000000000D /* AppStore */,
+				D3000000000000000000000E /* Debug */,
+				D3000000000000000000000F /* Release */,
+				D30000000000000000000010 /* TestFlight */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D20000000000000000000005 /* Build configuration list for PBXNativeTarget "AndariumPreviewUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D30000000000000000000011 /* AppStore */,
+				D30000000000000000000012 /* Debug */,
+				D30000000000000000000013 /* Release */,
+				D30000000000000000000014 /* TestFlight */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		E10000000000000000000001 /* XCLocalSwiftPackageReference "AndariumCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = AndariumCore;
+		};
+		E10000000000000000000002 /* XCLocalSwiftPackageReference "../GuestHost/Core" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../GuestHost/Core;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E20000000000000000000001 /* AndariumCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AndariumCore;
+		};
+		E20000000000000000000002 /* GuestHostCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GuestHostCore;
+		};
+		E20000000000000000000003 /* AndariumCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AndariumCore;
+		};
+		E20000000000000000000004 /* AndariumCoreTestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AndariumCoreTestSupport;
+		};
+		E20000000000000000000005 /* GuestHostCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GuestHostCore;
+		};
+		E20000000000000000000006 /* AndariumCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AndariumCore;
+		};
+		E20000000000000000000007 /* GuestHostCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GuestHostCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = AA0000000000000000000001 /* Project object */;
+}

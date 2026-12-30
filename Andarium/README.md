@@ -23,14 +23,13 @@ Config/               entitlements, Info.plist, privacy manifest, bridging heade
                       build settings (Andarium.xcconfig)
 scripts/              system staging, the App Store bundle check,
                       acknowledgements, screen capture
-Andarium.xcodeproj/   JSON project (project.xcproj) and its shared schemes
+Andarium.xcodeproj/   Xcode 26.6 project (project.pbxproj) and its shared schemes
 ../GuestHost/Sources  host code shared with Kernarium: the runtime loader, the
                       display and touch view, zstd, the shader caches
 ```
 
-The project file is the JSON format Xcode 27 reads, kept in the canonical form
-`xcrun xcprojformatter --update Andarium/Andarium.xcodeproj` produces: format
-after every hand edit. Every configuration takes its base settings from
+The project file uses the Xcode 26.6 `project.pbxproj` (`objectVersion = 77`)
+format. Every configuration takes its base settings from
 `Config/Andarium.xcconfig`, which includes
 `../GuestHost/Config/Signing.xcconfig` and sets what decides
 [Send feedback](#send-feedback), [Buy me tokens](#buy-me-tokens),

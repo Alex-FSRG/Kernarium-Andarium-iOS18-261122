@@ -70,25 +70,25 @@ def without_trailing_commas(text: str) -> str:
     return "".join(out)
 
 
+def first_phase_of_pbxproj(project_path: pathlib.Path, target_name: str) -> tuple[str, str, str]:
+    """The name, shell and script of the target's first build phase from project.pbxproj."""
+    converted = subprocess.run(
+        ["plutil", "-convert", "json", "-o", "-", str(project_path)],
+        capture_output=True, text=True, timeout=BOUND_SECONDS, check=True, stdin=subprocess.DEVNULL)
+    objects = json.loads(converted.stdout)["objects"]
+    target = next(o for o in objects.values() if o.get("isa") == "PBXNativeTarget" and o.get("name") == target_name)
+    phase = objects[target["buildPhases"][0]]
+    return phase.get("name", ""), phase.get("shellPath", ""), phase.get("shellScript", "")
+
+
 def first_phase_of_andarium() -> tuple[str, str, str]:
     """The name, shell and script of the Andarium target's first build phase."""
-    project = json.loads(without_trailing_commas(
-        (REPOSITORY / "Andarium/Andarium.xcodeproj/project.xcproj").read_text(encoding="utf-8")))
-    target = next(target for target in project["targets"] if target["name"] == "Andarium")
-    phase = target["build-phases"][0]
-    script = phase["script"]
-    return phase.get("name", ""), phase.get("shell", ""), "\n".join(script) if isinstance(script, list) else script
+    return first_phase_of_pbxproj(REPOSITORY / "Andarium/Andarium.xcodeproj/project.pbxproj", "Andarium")
 
 
 def first_phase_of_kernarium() -> tuple[str, str, str]:
     """The name, shell and script of the Kernarium target's first build phase."""
-    converted = subprocess.run(
-        ["plutil", "-convert", "json", "-o", "-", str(REPOSITORY / "Kernarium/Kernarium.xcodeproj/project.pbxproj")],
-        capture_output=True, text=True, timeout=BOUND_SECONDS, check=True, stdin=subprocess.DEVNULL)
-    objects = json.loads(converted.stdout)["objects"]
-    target = next(o for o in objects.values() if o.get("isa") == "PBXNativeTarget" and o.get("name") == "Kernarium")
-    phase = objects[target["buildPhases"][0]]
-    return phase.get("name", ""), phase.get("shellPath", ""), phase.get("shellScript", "")
+    return first_phase_of_pbxproj(REPOSITORY / "Kernarium/Kernarium.xcodeproj/project.pbxproj", "Kernarium")
 
 
 class RunLocationTests(unittest.TestCase):

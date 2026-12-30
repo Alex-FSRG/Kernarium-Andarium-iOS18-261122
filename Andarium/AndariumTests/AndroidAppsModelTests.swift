@@ -513,8 +513,13 @@ final class AndroidAppsModelTests {
         #expect(try await query.suggestedEntities().isEmpty)
         #expect(try await query.entities(for: [comet.id]).isEmpty)
         await rig.model.syncAndroidAppsIndex()
+        #if compiler(>=6.4)
         try await query.reindexAllEntities(indexDescription: CSSearchableIndexDescription())
         try await query.reindexEntities(for: [comet.id], indexDescription: CSSearchableIndexDescription())
+        #else
+        try await AndroidAppsHub.shared.writer.reindex(nil)
+        try await AndroidAppsHub.shared.writer.reindex([comet.id])
+        #endif
         #expect(rig.index.events.count == writes, "no index write, no tile update: \(rig.index.events)")
         // And a refresh on such a host tells the system nothing.
         rig.model.setAndroidAppsInSearch(false)
@@ -550,18 +555,27 @@ final class AndroidAppsModelTests {
     @Test func theSystemsReindexAsksAreJudgedByTheSwitchAndOfferOnlyListedApps() async throws {
         let rig = try rig(phase: .running(.normal))
         await rig.model.refreshAndroidApps()
+        let gone = "com.example.gone/com.example.gone.Main"
+        #if compiler(>=6.4)
         let query = AndroidAppQuery()
         let off = CSSearchableIndexDescription()
         // On: the listed app is added; an identifier the cache no longer lists is not.
-        let gone = "com.example.gone/com.example.gone.Main"
         try await query.reindexEntities(for: [comet.id, gone], indexDescription: off)
+        #else
+        try await AndroidAppsHub.shared.writer.reindex([comet.id, gone])
+        #endif
         #expect(rig.index.added.last == [comet.id])
         // Off: nothing is added, whatever the system asks.
         rig.model.setAndroidAppsInSearch(false)
         let adds = rig.index.added.count
         let offers = rig.index.offered.count
+        #if compiler(>=6.4)
         try await query.reindexEntities(for: [comet.id], indexDescription: off)
         try await query.reindexAllEntities(indexDescription: off)
+        #else
+        try await AndroidAppsHub.shared.writer.reindex([comet.id])
+        try await AndroidAppsHub.shared.writer.reindex(nil)
+        #endif
         #expect(rig.index.added.count == adds && rig.index.offered.count == offers)
     }
 
@@ -641,12 +655,16 @@ final class AndroidAppsModelTests {
     @Test func aFullReindexThatDeletedAndFailedToInsertIsRepairedAtTheNextLaunch() async throws {
         let rig = try rig(phase: .running(.normal))
         await rig.model.refreshAndroidApps()
-        let query = AndroidAppQuery()
         // The system asks for every app again; the index takes the delete and not the insert.
         rig.index.accepts = false
         var reported = false
         do {
+            #if compiler(>=6.4)
+            let query = AndroidAppQuery()
             try await query.reindexAllEntities(indexDescription: CSSearchableIndexDescription())
+            #else
+            try await AndroidAppsHub.shared.writer.reindex(nil)
+            #endif
         } catch {
             reported = true
         }
@@ -665,8 +683,12 @@ final class AndroidAppsModelTests {
         rig.model.setAndroidAppsInSearch(false)
         #expect(await eventually { rig.index.events.last == "withdraw-started" })
         // The system asks for the app again meanwhile (queued behind the withdrawal), and the person turns Search on.
+        #if compiler(>=6.4)
         let query = AndroidAppQuery()
         let asking = Task { try? await query.reindexEntities(for: [comet.id], indexDescription: CSSearchableIndexDescription()) }
+        #else
+        let asking = Task { try? await AndroidAppsHub.shared.writer.reindex([comet.id]) }
+        #endif
         try await Task.sleep(for: .milliseconds(50))
         rig.model.setAndroidAppsInSearch(true)
         rig.index.holdsNextAdd = true
@@ -688,8 +710,12 @@ final class AndroidAppsModelTests {
         await rig.model.syncAndroidAppsIndex()
         // The system asks for every app again; the entities are made without a picture...
         rig.index.holdsNextOffer = true
+        #if compiler(>=6.4)
         let query = AndroidAppQuery()
         let reindexing = Task { try? await query.reindexAllEntities(indexDescription: CSSearchableIndexDescription()) }
+        #else
+        let reindexing = Task { try? await AndroidAppsHub.shared.writer.reindex(nil) }
+        #endif
         #expect(await eventually { rig.index.events.last == "offer-started" })
         // ...and the picture arrives while the offer is on its way.
         let png = try #require(ScriptedAppIcons.png(for: app))

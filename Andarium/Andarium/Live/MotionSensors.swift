@@ -288,7 +288,9 @@ private final class CoreMotionDevice: MotionDevice, @unchecked Sendable {
             magnetometer: manager.isMagnetometerAvailable, deviceMotion: manager.isDeviceMotionAvailable,
             northFrame: { CMMotionManager.availableAttitudeReferenceFrames().contains(.xMagneticNorthZVertical) },
             authorization: {
+                #if compiler(>=6.4)
                 if #available(iOS 27.2, *) { return CMMotionManager.authorizationStatus }
+                #endif
                 return nil
             })
         #if !APP_STORE

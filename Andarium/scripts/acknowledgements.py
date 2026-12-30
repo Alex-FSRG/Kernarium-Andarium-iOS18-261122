@@ -52,7 +52,7 @@ sys.path.insert(0, str(ROOT / "tools/aot"))
 import release_artifact  # noqa: E402
 
 RESOURCE = ROOT / "Andarium/Andarium/Shared/Acknowledgements.json"
-PROJECT_FILE = ROOT / "Andarium/Andarium.xcodeproj/project.xcproj"
+PROJECT_FILE = ROOT / "Andarium/Andarium.xcodeproj/project.pbxproj"
 PLATFORMS = ROOT / "dependencies/platforms"
 DEVICE_CONTRACTS = (
     "ios-device-gpu-vulkan-arm64.tsv",

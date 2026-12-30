@@ -173,7 +173,7 @@ function(uml_audit_build_files ROOT OUT_VIOLATIONS)
         endforeach()
     endforeach()
     file(GLOB_RECURSE _projects LIST_DIRECTORIES false
-        "${ROOT}/Kernarium/*.pbxproj")
+        "${ROOT}/Andarium/*.pbxproj" "${ROOT}/Kernarium/*.pbxproj")
     foreach(_path IN LISTS _projects)
         file(READ "${_path}" _text)
         string(REGEX MATCHALL "[ \t{]path = \"?([^\";\n]*/)?${_source}"

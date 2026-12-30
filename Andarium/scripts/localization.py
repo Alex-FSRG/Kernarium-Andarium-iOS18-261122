@@ -117,7 +117,7 @@ CATALOGS = {
 ENGLISH_ONLY = "Andarium/Localization/english-only.json"
 # The two tracks of release notes (the beta builds' and the App Store's); one table serves both.
 WHATS_NEW = ("Andarium/Andarium/Shared/WhatsNew.json", "Andarium/Andarium/Shared/WhatsNewAppStore.json")
-PROJECT = "Andarium/Andarium.xcodeproj/project.xcproj"
+PROJECT = "Andarium/Andarium.xcodeproj/project.pbxproj"
 # The target of the application: its settings name the permission texts.
 APPLICATION_TARGET = "Andarium"
 
@@ -432,7 +432,40 @@ def application_permission_texts(root: pathlib.Path) -> dict[str, str]:
     if not path.is_file():
         return {}
     text = path.read_text(encoding="utf-8")
-    # A target starts at its name and its id; the next target ends its settings.
+    if "isa = PBXNativeTarget;" in text:
+        target_match = re.search(
+            rf'buildConfigurationList\s*=\s*(?P<list>[0-9A-F]{{24}})\b[^}}]*?\bname\s*=\s*{re.escape(APPLICATION_TARGET)};',
+            text,
+            re.DOTALL,
+        )
+        if not target_match:
+            return {}
+        cfg_list_match = re.search(
+            rf'\b{target_match["list"]}\b[^}}]*?buildConfigurations\s*=\s*\((?P<cfgs>[^)]*)\)',
+            text,
+            re.DOTALL,
+        )
+        if not cfg_list_match:
+            return {}
+        first_cfg = re.search(r"([0-9A-F]{24})", cfg_list_match["cfgs"])
+        if not first_cfg:
+            return {}
+        cfg_match = re.search(
+            rf'\b{first_cfg.group(1)}\b[^=]*=\s*\{{(?P<body>.*?)^\t\t\}};',
+            text,
+            re.DOTALL | re.MULTILINE,
+        )
+        if not cfg_match:
+            return {}
+        block = cfg_match["body"]
+        return {
+            match["key"]: json.loads(f'"{match["value"]}"')
+            for match in re.finditer(
+                r'INFOPLIST_KEY_(?P<key>NS\w+UsageDescription)\s*=\s*"(?P<value>(?:[^"\\]|\\.)*)"\s*;',
+                block,
+            )
+        }
+    # Fallback for JSON .xcproj format (and synthetic test fixtures).
     markers = [(match.start(), match["name"]) for match in re.finditer(r'"name": "(?P<name>\w+)",\s*"id": "', text)]
     block = ""
     for index, (start, name) in enumerate(markers):

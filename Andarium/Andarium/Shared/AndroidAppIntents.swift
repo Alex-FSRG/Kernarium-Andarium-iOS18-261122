@@ -53,7 +53,7 @@ nonisolated struct AndroidAppEntity: AppEntity, IndexedEntity {
 /// record remembers (an app removed from Android, or Android erased) is still
 /// an entity, so that a Home Screen icon made for it can say the app is gone,
 /// and works again after a reinstall.
-nonisolated struct AndroidAppQuery: EnumerableEntityQuery, IndexedEntityQuery {
+nonisolated struct AndroidAppQuery: EnumerableEntityQuery {
     func allEntities() async throws -> [AndroidAppEntity] {
         AndroidAppsHub.shared.entities()
     }
@@ -74,21 +74,24 @@ nonisolated struct AndroidAppQuery: EnumerableEntityQuery, IndexedEntityQuery {
     func suggestedEntities() async throws -> [AndroidAppEntity] {
         AndroidAppsHub.shared.entities()
     }
+}
 
+#if compiler(>=6.4)
+@available(iOS 27.0, *)
+nonisolated extension AndroidAppQuery: IndexedEntityQuery {
     /// The system asks for apps to be indexed again: through the one ordered
     /// path to the index, which judges the switch and the catalog as they are
     /// then and offers only the apps that are listed. A write the index did not
     /// take is thrown, so that the system asks again.
-    @available(iOS 27.0, *)
     func reindexEntities(for identifiers: [AndroidAppEntity.ID], indexDescription: CSSearchableIndexDescription) async throws {
         try await AndroidAppsHub.shared.writer.reindex(identifiers)
     }
 
-    @available(iOS 27.0, *)
     func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
         try await AndroidAppsHub.shared.writer.reindex(nil)
     }
 }
+#endif
 
 /// The error a request that names nothing Android could open ends with.
 nonisolated struct AndroidAppRequestError: Error, CustomLocalizedStringResourceConvertible {

@@ -64,6 +64,7 @@ struct SystemCameraSource: CameraAccessSource {
     /// device types are those of `discover` in
     /// darwin/platform/apple/camera_capture.mm, the foldable's two included.
     static var hasFrontCamera: Bool {
+        #if compiler(>=6.4)
         var types: [AVCaptureDevice.DeviceType] = [
             .builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera,
             .builtInDualCamera, .builtInDualWideCamera, .builtInTripleCamera,
@@ -71,6 +72,12 @@ struct SystemCameraSource: CameraAccessSource {
         if #available(iOS 27.1, *) {
             types += [.builtInOuterUltraWideCamera, .builtInInnerUltraWideCamera]
         }
+        #else
+        let types: [AVCaptureDevice.DeviceType] = [
+            .builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera,
+            .builtInDualCamera, .builtInDualWideCamera, .builtInTripleCamera,
+        ]
+        #endif
         return !AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .front)
             .devices.isEmpty
     }

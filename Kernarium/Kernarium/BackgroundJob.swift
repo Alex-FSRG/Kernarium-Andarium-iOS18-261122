@@ -113,6 +113,7 @@ struct SystemBackgroundJobScheduler: BackgroundJobScheduling {
         subtitle: String,
         refused: @escaping @MainActor (Error) -> Void
     ) {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) {
             let request = BGContinuedProcessingTaskRequest(
                 identifier: identifier,
@@ -131,7 +132,10 @@ struct SystemBackgroundJobScheduler: BackgroundJobScheduling {
                     }
                 }
             }
-        } else if #available(iOS 26.0, *) {
+            return
+        }
+        #endif
+        if #available(iOS 26.0, *) {
             let request = BGContinuedProcessingTaskRequest(
                 identifier: identifier,
                 title: title,
